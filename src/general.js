@@ -10,7 +10,6 @@ export {retry} from "./general/retry.js";
 
 export {isValidURL} from "./general/isValidURL.js";
 export {splitTrim} from "./general/splitTrim.js";
-export {pascalCase} from "./general/pascalCase.js";
 export {titleCase} from "./general/titleCase.js";
 export {castString} from "./general/castString.js";
 export {limitString} from "./general/limitString.js";

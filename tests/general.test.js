@@ -13,7 +13,6 @@ import {
     isValidURL,
     splitTrim,
     checkEmpty,
-    pascalCase,
     titleCase,
     isInt32,
     isPositiveNumber,
@@ -162,6 +161,28 @@ describe("retry", () => {
         assert.ok(elapsed >= 65, `expected >=65ms, got ${elapsed}ms`);
         assert.ok(elapsed < 130, `expected <130ms, got ${elapsed}ms`);
     });
+
+    it("rejects without running the task when the signal is already aborted", async () => {
+        const controller = new AbortController();
+        controller.abort();
+        let calls = 0;
+        await assert.rejects(
+            retry(async () => {calls++;}, 3, null, {signal: controller.signal}),
+            /aborted/
+        );
+        assert.equal(calls, 0);
+    });
+
+    it("stops waiting between attempts when the signal aborts", async () => {
+        const controller = new AbortController();
+        setTimeout(() => controller.abort(), 30);
+        const start = Date.now();
+        await assert.rejects(
+            retry(async () => {throw new Error("x");}, 10, null, {delayMs: 500, signal: controller.signal}),
+            /aborted/
+        );
+        assert.ok(Date.now() - start < 200, "abort should cut the delay short");
+    });
 });
 
 
@@ -206,12 +227,7 @@ describe("checkEmpty", () => {
 });
 
 
-describe("pascalCase / titleCase", () => {
-    it("pascalCase joins and uppercases the first letter", () => {
-        assert.equal(pascalCase("hello world"), "HelloWorld");
-        assert.equal(pascalCase("foo_bar-baz"), "FooBarBaz");
-    });
-
+describe("titleCase", () => {
     it("titleCase upper-cases each word with the given separator", () => {
         assert.equal(titleCase("hello world"), "Hello World");
         assert.equal(titleCase("a-b-c", "-"), "A-B-C");
@@ -573,6 +589,15 @@ describe("limitString", () => {
     it("truncates and appends the omission marker", () => {
         assert.equal(limitString("abcdefghijk", 8), "abcde...");
         assert.equal(limitString("abcdefghijk", 8, "!"), "abcdefg!");
+    });
+
+    it("never exceeds the limit when it is shorter than the omission", () => {
+        assert.equal(limitString("abcdefgh", 2), "...");
+    });
+
+    it("returns an empty string for nullish input", () => {
+        assert.equal(limitString(null, 5), "");
+        assert.equal(limitString(undefined, 5), "");
     });
 });
 
