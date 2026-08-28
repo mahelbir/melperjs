@@ -3,8 +3,6 @@ export {CONSTANTS} from "./general/CONSTANTS.js";
 export {Exception} from "./general/Exception.js";
 
 export {time} from "./general/time.js";
-export {sleepMs} from "./general/sleepMs.js";
-export {sleep} from "./general/sleep.js";
 export {promiseTimeout} from "./general/promiseTimeout.js";
 export {promiseSilent} from "./general/promiseSilent.js";
 export {forever} from "./general/forever.js";

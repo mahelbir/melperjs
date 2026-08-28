@@ -1,5 +1,6 @@
+import {delay} from "es-toolkit/promise";
+
 import {isPositiveNumber} from "./isPositiveNumber.js";
-import {sleepMs} from "./sleepMs.js";
 
 export async function forever(delayMs, task, onError = null, onFinally = null) {
     if (!isPositiveNumber(delayMs))
@@ -21,7 +22,7 @@ export async function forever(delayMs, task, onError = null, onFinally = null) {
                 } catch {
                 }
             }
-            await sleepMs(delayMs);
+            await delay(delayMs);
         }
     }
 }

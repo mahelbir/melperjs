@@ -30,5 +30,4 @@ export {executeCommand} from "./node/executeCommand.js";
 export {hostIp} from "./node/hostIp.js";
 export {gitVersion} from "./node/gitVersion.js";
 
-export {sleepMsSync} from "./node/sleepMsSync.js";
-export {sleepSync} from "./node/sleepSync.js";
+export {delaySync} from "./node/delaySync.js";

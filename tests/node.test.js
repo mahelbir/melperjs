@@ -31,8 +31,7 @@ import {
     writeJsonFile,
     writeJsonFileSync,
     clearDirectory,
-    sleepMsSync,
-    sleepSync
+    delaySync
 } from "../src/node.js";
 
 
@@ -368,17 +367,10 @@ describe("clearDirectory", () => {
     });
 });
 
-describe("sleepMsSync / sleepSync", () => {
-    it("sleepMsSync blocks for roughly the requested duration", () => {
+describe("delaySync", () => {
+    it("blocks for roughly the requested duration", () => {
         const start = Date.now();
-        sleepMsSync(60);
-        const elapsed = Date.now() - start;
-        assert.ok(elapsed >= 55 && elapsed < 400, `elapsed ${elapsed}`);
-    });
-
-    it("sleepSync(seconds) delegates to sleepMsSync", () => {
-        const start = Date.now();
-        sleepSync(0.06);
+        delaySync(60);
         const elapsed = Date.now() - start;
         assert.ok(elapsed >= 55 && elapsed < 400, `elapsed ${elapsed}`);
     });
@@ -386,13 +378,13 @@ describe("sleepMsSync / sleepSync", () => {
     it("blocks the event loop while waiting", () => {
         let timerFired = false;
         setTimeout(() => (timerFired = true), 0);
-        sleepMsSync(30);
+        delaySync(30);
         assert.equal(timerFired, false);
     });
 
     it("returns immediately for zero, negative and non-numeric input", () => {
         const start = Date.now();
-        for (const value of [0, -100, NaN, undefined, null, "abc"]) sleepMsSync(value);
+        for (const value of [0, -100, NaN, undefined, null, "abc"]) delaySync(value);
         assert.ok(Date.now() - start < 100);
     });
 });

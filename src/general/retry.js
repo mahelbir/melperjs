@@ -1,4 +1,4 @@
-import {sleepMs} from "./sleepMs.js";
+import {delay} from "es-toolkit/promise";
 
 export async function retry(task, maxAttempts = 1, onError = null, {delayMs = 0, backoffFactor = 1} = {}) {
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
@@ -7,7 +7,7 @@ export async function retry(task, maxAttempts = 1, onError = null, {delayMs = 0,
         } catch (error) {
             if (onError) await onError(error, attempt);
             if (attempt >= maxAttempts) throw error;
-            if (delayMs > 0) await sleepMs(delayMs * backoffFactor ** (attempt - 1));
+            if (delayMs > 0) await delay(delayMs * backoffFactor ** (attempt - 1));
         }
     }
 }

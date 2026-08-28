@@ -1,13 +1,12 @@
 import {describe, it} from "node:test";
 import assert from "node:assert/strict";
+import {delay} from "es-toolkit/promise";
 
 import {
     CONSTANTS,
     Exception,
     forever,
     time,
-    sleepMs,
-    sleep,
     promiseTimeout,
     promiseSilent,
     retry,
@@ -96,23 +95,11 @@ describe("forever", () => {
 });
 
 
-describe("time / sleep / sleepMs", () => {
+describe("time", () => {
     it("time() returns integer seconds close to Date.now()/1000", () => {
         const t = time();
         assert.ok(Number.isInteger(t));
         assert.ok(Math.abs(t - Math.floor(Date.now() / 1000)) <= 1);
-    });
-
-    it("sleepMs waits roughly the requested duration", async () => {
-        const start = Date.now();
-        await sleepMs(50);
-        assert.ok(Date.now() - start >= 45);
-    });
-
-    it("sleep(seconds) delegates to sleepMs", async () => {
-        const start = Date.now();
-        await sleep(0.05);
-        assert.ok(Date.now() - start >= 45);
     });
 });
 
@@ -124,7 +111,7 @@ describe("promiseTimeout / promiseSilent", () => {
     });
 
     it("rejects when the timeout wins", async () => {
-        await assert.rejects(promiseTimeout(50, sleepMs(500)), /timed out/);
+        await assert.rejects(promiseTimeout(50, delay(500)), /timed out/);
     });
 
     it("promiseSilent swallows rejections", async () => {

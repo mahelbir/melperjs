@@ -5,7 +5,7 @@ import {promisify} from "util";
 export const BCRYPT_STRENGTH = 12;
 
 export const execAsync = promisify(exec);
-export const sleepBuffer = new Int32Array(new SharedArrayBuffer(4));
+export const delayBuffer = new Int32Array(new SharedArrayBuffer(4));
 
 export function digest(algorithm, data) {
     return crypto.createHash(algorithm).update(data).digest("hex");
