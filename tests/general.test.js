@@ -232,6 +232,21 @@ describe("titleCase", () => {
         assert.equal(titleCase("hello world"), "Hello World");
         assert.equal(titleCase("a-b-c", "-"), "A-B-C");
     });
+
+    it("leaves the rest of each word untouched", () => {
+        assert.equal(titleCase("HELLO wORLD"), "HELLO WORLD");
+    });
+
+    it("applies locale-aware casing when a locale is given", () => {
+        assert.equal(titleCase("ışık istanbul", " ", "tr"), "Işık İstanbul");
+        assert.equal(titleCase("ışık istanbul", " ", "en"), "Işık Istanbul");
+        assert.equal(titleCase("izmir-istanbul", "-", "tr"), "İzmir-İstanbul");
+    });
+
+    it("returns an empty string for nullish input", () => {
+        assert.equal(titleCase(null), "");
+        assert.equal(titleCase(undefined, " ", "tr"), "");
+    });
 });
 
 
