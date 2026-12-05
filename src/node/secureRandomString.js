@@ -2,10 +2,10 @@ import crypto from "crypto";
 
 import {CONSTANTS} from "../general/CONSTANTS.js";
 
-export function secureRandomString(length, useNumbers = true, useUppercase = false) {
+export function secureRandomString(length, {numbers = true, uppercase = false} = {}) {
     let characters = CONSTANTS.LOWER_CASE;
-    if (useUppercase) characters += CONSTANTS.UPPER_CASE;
-    if (useNumbers) characters += CONSTANTS.NUMBERS;
+    if (uppercase) characters += CONSTANTS.UPPER_CASE;
+    if (numbers) characters += CONSTANTS.NUMBERS;
 
     const size = characters.length;
     const limit = 256 - (256 % size);

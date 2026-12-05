@@ -1,6 +1,6 @@
 import {mulberry32} from "./mulberry32.js";
 
-export function seedHex(seed, length) {
+export function hexFromSeed(seed, length) {
     const rng = mulberry32(String(seed));
     let hex = "";
     while (hex.length < length) {

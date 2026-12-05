@@ -1,6 +1,6 @@
 import xss from "xss";
 
-export function safeString(string) {
+export function stripHtml(string) {
     return xss(string || "", {
         whiteList: {},
         stripIgnoreTag: true,

@@ -1,8 +1,8 @@
-import {checkEmpty} from "../general/checkEmpty.js";
+import {isBlank} from "../general/isBlank.js";
 import {secureRandomInteger} from "./secureRandomInteger.js";
 
 export function secureRandomWeighted(object) {
-    if (checkEmpty(object)) return undefined;
+    if (isBlank(object)) return undefined;
     const elements = Object.keys(object);
     const weights = Object.values(object);
     const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);

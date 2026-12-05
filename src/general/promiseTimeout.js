@@ -1,4 +1,4 @@
-export function promiseTimeout(timeoutMs, promise) {
+export function promiseTimeout(promise, timeoutMs) {
     let timer;
     const timeout = new Promise((_, reject) => {
         timer = setTimeout(() => reject(new Error(`Promise timed out after ${timeoutMs}ms`)), timeoutMs);

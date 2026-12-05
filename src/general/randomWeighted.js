@@ -1,7 +1,7 @@
-import {checkEmpty} from "./checkEmpty.js";
+import {isBlank} from "./isBlank.js";
 
 export function randomWeighted(object) {
-    if (checkEmpty(object)) return undefined;
+    if (isBlank(object)) return undefined;
     const elements = Object.keys(object);
     const weights = Object.values(object);
     const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);

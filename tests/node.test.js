@@ -22,15 +22,15 @@ import {
     hash,
     md5,
     sha256,
-    base64Encode,
-    base64Decode,
+    encodeBase64,
+    decodeBase64,
     bcryptHash,
     bcryptVerify,
     readJsonFile,
     readJsonFileSync,
     writeJsonFile,
     writeJsonFileSync,
-    clearDirectory,
+    clearDir,
     delaySync
 } from "../src/node.js";
 
@@ -63,14 +63,14 @@ describe("secureRandomString", () => {
         assert.match(s, /^[a-z0-9]+$/);
     });
 
-    it("excludes numbers when useNumbers=false", () => {
-        assert.match(secureRandomString(40, false), /^[a-z]+$/);
+    it("excludes numbers when numbers=false", () => {
+        assert.match(secureRandomString(40, {numbers: false}), /^[a-z]+$/);
     });
 
     it("can produce uppercase letters when requested", () => {
         let hasUpper = false;
         for (let i = 0; i < 30 && !hasUpper; i++) {
-            if (/[A-Z]/.test(secureRandomString(50, true, true))) hasUpper = true;
+            if (/[A-Z]/.test(secureRandomString(50, {uppercase: true}))) hasUpper = true;
         }
         assert.ok(hasUpper);
     });
@@ -231,19 +231,19 @@ describe("hash / md5 / sha256", () => {
 });
 
 
-describe("base64Encode / base64Decode", () => {
+describe("encodeBase64 / decodeBase64", () => {
     it("round-trips utf-8 strings", () => {
-        const encoded = base64Encode("merhaba dünya");
-        assert.equal(base64Decode(encoded), "merhaba dünya");
+        const encoded = encodeBase64("merhaba dünya");
+        assert.equal(decodeBase64(encoded), "merhaba dünya");
     });
 
     it("encodes ASCII the same way Buffer does", () => {
-        assert.equal(base64Encode("abc"), "YWJj");
-        assert.equal(base64Decode("YWJj"), "abc");
+        assert.equal(encodeBase64("abc"), "YWJj");
+        assert.equal(decodeBase64("YWJj"), "abc");
     });
 
     it("respects the encoding parameter", () => {
-        assert.equal(base64Decode("YWJj", "hex"), "616263");
+        assert.equal(decodeBase64("YWJj", "hex"), "616263");
     });
 });
 
@@ -344,33 +344,33 @@ describe("readJsonFileSync / writeJsonFileSync", () => {
 });
 
 
-describe("clearDirectory", () => {
-    it("removes files and nested directories but keeps the root when shouldKeepDirectory=true", async () => {
+describe("clearDir", () => {
+    it("removes files and nested directories but keeps the root when keepDir=true", async () => {
         const dir = tmpPath("clean-keep");
         await fsp.mkdir(path.join(dir, "nested"), {recursive: true});
         await fsp.writeFile(path.join(dir, "a.txt"), "hello");
         await fsp.writeFile(path.join(dir, "nested", "b.txt"), "world");
 
-        await clearDirectory(dir, true);
+        await clearDir(dir, true);
 
         assert.ok(fs.existsSync(dir));
         const entries = await fsp.readdir(dir);
         assert.deepEqual(entries, []);
     });
 
-    it("removes the root directory itself when shouldKeepDirectory=false", async () => {
+    it("removes the root directory itself when keepDir=false", async () => {
         const dir = tmpPath("clean-remove");
         await fsp.mkdir(dir, {recursive: true});
         await fsp.writeFile(path.join(dir, "x.txt"), "data");
 
-        await clearDirectory(dir, false);
+        await clearDir(dir, false);
 
         assert.equal(fs.existsSync(dir), false);
     });
 
-    it("creates the directory when missing and shouldKeepDirectory=true", async () => {
+    it("creates the directory when missing and keepDir=true", async () => {
         const dir = tmpPath("clean-create");
-        await clearDirectory(dir, true);
+        await clearDir(dir, true);
         assert.ok(fs.existsSync(dir));
     });
 });

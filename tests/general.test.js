@@ -6,13 +6,13 @@ import {
     CONSTANTS,
     Exception,
     forever,
-    time,
+    unixTime,
     promiseTimeout,
     promiseSilent,
     retry,
-    isValidURL,
+    isValidUrl,
     splitTrim,
-    checkEmpty,
+    isBlank,
     titleCase,
     isInt32,
     isPositiveNumber,
@@ -21,12 +21,12 @@ import {
     findNodeByKey,
     waitForProperty,
     shuffleObject,
-    objectStringify,
+    stringifyObjectValues,
     deepFreeze,
     unwrapDefault,
     castString,
     limitString,
-    safeString,
+    stripHtml,
     shuffleString,
     randomBoolean,
     randomString,
@@ -36,12 +36,12 @@ import {
     randomWeighted,
     randomElement,
     mulberry32,
-    seedHex,
+    hexFromSeed,
     fnv1a,
     cookiesFromResponse,
     cookiesToHeader,
     cookiesFromHeader,
-    isTransientHttpCode,
+    isTransientHttpStatus,
     getResponseError,
     normalizeProxy,
     parseProxy,
@@ -82,6 +82,19 @@ describe("Exception", () => {
         assert.deepEqual(Exception("e", undefined).response, {});
         assert.deepEqual(Exception("e", {}).response, {});
     });
+
+    it("works with and without new and passes instanceof Exception", () => {
+        const plainError = Exception("plain", {status: 500});
+        const constructedError = new Exception("constructed", {status: 500});
+        for (const error of [plainError, constructedError]) {
+            assert.ok(error instanceof Exception);
+            assert.ok(error instanceof Error);
+            assert.equal(error.response.status, 500);
+            assert.match(error.stack, /Exception/);
+        }
+        assert.equal(constructedError.message, "constructed");
+        assert.ok(!(new Error("x") instanceof Exception));
+    });
 });
 
 
@@ -94,9 +107,9 @@ describe("forever", () => {
 });
 
 
-describe("time", () => {
-    it("time() returns integer seconds close to Date.now()/1000", () => {
-        const t = time();
+describe("unixTime", () => {
+    it("unixTime() returns integer seconds close to Date.now()/1000", () => {
+        const t = unixTime();
         assert.ok(Number.isInteger(t));
         assert.ok(Math.abs(t - Math.floor(Date.now() / 1000)) <= 1);
     });
@@ -105,12 +118,12 @@ describe("time", () => {
 
 describe("promiseTimeout / promiseSilent", () => {
     it("resolves when the inner promise wins the race", async () => {
-        const value = await promiseTimeout(200, Promise.resolve(42));
+        const value = await promiseTimeout(Promise.resolve(42), 200);
         assert.equal(value, 42);
     });
 
     it("rejects when the timeout wins", async () => {
-        await assert.rejects(promiseTimeout(50, delay(500)), /timed out/);
+        await assert.rejects(promiseTimeout(delay(500), 50), /timed out/);
     });
 
     it("promiseSilent swallows rejections", async () => {
@@ -186,15 +199,15 @@ describe("retry", () => {
 });
 
 
-describe("isValidURL", () => {
+describe("isValidUrl", () => {
     it("returns true for valid URLs", () => {
-        assert.equal(isValidURL("https://example.com"), true);
-        assert.equal(isValidURL("http://localhost:3000/path?x=1"), true);
+        assert.equal(isValidUrl("https://example.com"), true);
+        assert.equal(isValidUrl("http://localhost:3000/path?x=1"), true);
     });
 
     it("returns false for invalid URLs", () => {
-        assert.equal(isValidURL("not a url"), false);
-        assert.equal(isValidURL(""), false);
+        assert.equal(isValidUrl("not a url"), false);
+        assert.equal(isValidUrl(""), false);
     });
 });
 
@@ -211,18 +224,18 @@ describe("splitTrim", () => {
 });
 
 
-describe("checkEmpty", () => {
+describe("isBlank", () => {
     it("treats numeric zero as empty", () => {
-        assert.equal(checkEmpty(0), true);
-        assert.equal(checkEmpty(1), false);
+        assert.equal(isBlank(0), true);
+        assert.equal(isBlank(1), false);
     });
 
     it("delegates to es-toolkit isEmpty for non-numbers", () => {
-        assert.equal(checkEmpty(""), true);
-        assert.equal(checkEmpty([]), true);
-        assert.equal(checkEmpty({}), true);
-        assert.equal(checkEmpty("x"), false);
-        assert.equal(checkEmpty([1]), false);
+        assert.equal(isBlank(""), true);
+        assert.equal(isBlank([]), true);
+        assert.equal(isBlank({}), true);
+        assert.equal(isBlank("x"), false);
+        assert.equal(isBlank([1]), false);
     });
 });
 
@@ -355,10 +368,10 @@ describe("shuffleObject", () => {
 });
 
 
-describe("objectStringify", () => {
+describe("stringifyObjectValues", () => {
     it("recursively converts every leaf to string and mutates the input", () => {
         const obj = {a: 1, b: {c: true, d: null}};
-        const result = objectStringify(obj);
+        const result = stringifyObjectValues(obj);
         assert.strictEqual(result, obj);
         assert.equal(obj.a, "1");
         assert.equal(obj.b.c, "true");
@@ -617,9 +630,9 @@ describe("limitString", () => {
 });
 
 
-describe("safeString", () => {
+describe("stripHtml", () => {
     it("strips dangerous tags and keeps plain text", () => {
-        const sanitized = safeString("<b>hello</b><script>alert(1)</script>");
+        const sanitized = stripHtml("<b>hello</b><script>alert(1)</script>");
         assert.ok(!sanitized.includes("<script"));
         assert.ok(sanitized.includes("hello"));
     });
@@ -656,15 +669,15 @@ describe("randomString / randomHex", () => {
         assert.match(s, /^[a-z0-9]+$/);
     });
 
-    it("randomString omits numbers when useNumbers=false", () => {
-        const s = randomString(30, false);
+    it("randomString omits numbers when numbers=false", () => {
+        const s = randomString(30, {numbers: false});
         assert.match(s, /^[a-z]+$/);
     });
 
     it("randomString includes uppercase when requested", () => {
         let hasUpper = false;
         for (let i = 0; i < 30 && !hasUpper; i++) {
-            if (/[A-Z]/.test(randomString(50, true, true))) hasUpper = true;
+            if (/[A-Z]/.test(randomString(50, {uppercase: true}))) hasUpper = true;
         }
         assert.ok(hasUpper);
     });
@@ -773,21 +786,21 @@ describe("mulberry32", () => {
 });
 
 
-describe("seedHex", () => {
+describe("hexFromSeed", () => {
     it("returns deterministic hex of requested length", () => {
-        assert.equal(seedHex("abc", 8), seedHex("abc", 8));
-        assert.equal(seedHex("abc", 8).length, 8);
-        assert.match(seedHex("abc", 8), /^[0-9a-f]+$/);
+        assert.equal(hexFromSeed("abc", 8), hexFromSeed("abc", 8));
+        assert.equal(hexFromSeed("abc", 8).length, 8);
+        assert.match(hexFromSeed("abc", 8), /^[0-9a-f]+$/);
     });
 
     it("respects the length parameter", () => {
-        assert.equal(seedHex("abc", 16).length, 16);
-        assert.equal(seedHex("abc", 32).length, 32);
-        assert.equal(seedHex("abc", 1).length, 1);
+        assert.equal(hexFromSeed("abc", 16).length, 16);
+        assert.equal(hexFromSeed("abc", 32).length, 32);
+        assert.equal(hexFromSeed("abc", 1).length, 1);
     });
 
     it("produces different output for different seeds", () => {
-        assert.notEqual(seedHex("a", 8), seedHex("b", 8));
+        assert.notEqual(hexFromSeed("a", 8), hexFromSeed("b", 8));
     });
 });
 
@@ -852,25 +865,25 @@ describe("cookiesFromResponse / cookiesToHeader / cookiesFromHeader", () => {
 });
 
 
-describe("isTransientHttpCode", () => {
+describe("isTransientHttpStatus", () => {
     it("flags missing or transient codes", () => {
-        assert.equal(isTransientHttpCode(undefined), true);
-        assert.equal(isTransientHttpCode(null), true);
-        assert.equal(isTransientHttpCode(0), true);
-        assert.equal(isTransientHttpCode(100), true);
-        assert.equal(isTransientHttpCode(402), true);
-        assert.equal(isTransientHttpCode(407), true);
-        assert.equal(isTransientHttpCode(460), true);
-        assert.equal(isTransientHttpCode(469), true);
-        assert.equal(isTransientHttpCode(500), true);
-        assert.equal(isTransientHttpCode(503), true);
+        assert.equal(isTransientHttpStatus(undefined), true);
+        assert.equal(isTransientHttpStatus(null), true);
+        assert.equal(isTransientHttpStatus(0), true);
+        assert.equal(isTransientHttpStatus(100), true);
+        assert.equal(isTransientHttpStatus(402), true);
+        assert.equal(isTransientHttpStatus(407), true);
+        assert.equal(isTransientHttpStatus(460), true);
+        assert.equal(isTransientHttpStatus(469), true);
+        assert.equal(isTransientHttpStatus(500), true);
+        assert.equal(isTransientHttpStatus(503), true);
     });
 
     it("treats normal 2xx/3xx/4xx codes as not transient", () => {
-        assert.equal(isTransientHttpCode(200), false);
-        assert.equal(isTransientHttpCode(301), false);
-        assert.equal(isTransientHttpCode(404), false);
-        assert.equal(isTransientHttpCode(470), false);
+        assert.equal(isTransientHttpStatus(200), false);
+        assert.equal(isTransientHttpStatus(301), false);
+        assert.equal(isTransientHttpStatus(404), false);
+        assert.equal(isTransientHttpStatus(470), false);
     });
 });
 
@@ -1093,7 +1106,7 @@ describe("proxyValue", () => {
         assert.match(result, /user-[0-9a-f]{8}:pass@/);
     });
 
-    it("treats a string SESSION as a seed via seedHex (deterministic)", () => {
+    it("treats a string SESSION as a seed via hexFromSeed (deterministic)", () => {
         const pool = "1.2.3.4:8080:user-{SESSION}:pass";
         const a = proxyValue(pool, {SESSION: "abc"});
         const b = proxyValue(pool, {SESSION: "abc"});
@@ -1110,7 +1123,7 @@ describe("proxyValue", () => {
         assert.match(result, /user-fixed-1:pass@/);
     });
 
-    it("non-SESSION string values are used as literals (no seedHex)", () => {
+    it("non-SESSION string values are used as literals (no hexFromSeed)", () => {
         const pool = "1.2.3.4:8080:user-{ZONE}-{SESSION}:pass";
         const result = proxyValue(pool, {ZONE: "us"});
         assert.match(result, /user-us-[0-9a-f]{8}:pass@/);

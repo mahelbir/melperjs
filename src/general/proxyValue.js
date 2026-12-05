@@ -1,7 +1,7 @@
 import {normalizeProxy} from "./normalizeProxy.js";
 import {randomHex} from "./randomHex.js";
 import {randomInteger} from "./randomInteger.js";
-import {seedHex} from "./seedHex.js";
+import {hexFromSeed} from "./hexFromSeed.js";
 import {splitTrim} from "./splitTrim.js";
 
 export function proxyValue(rawProxy, replacements = {}) {
@@ -20,7 +20,7 @@ export function proxyValue(rawProxy, replacements = {}) {
         } else if (typeof SESSION === "function") {
             sessionValue = SESSION();
         } else {
-            sessionValue = seedHex(String(SESSION), 8);
+            sessionValue = hexFromSeed(String(SESSION), 8);
         }
         proxyUrl = proxyUrl.replace("{SESSION}", sessionValue);
         for (const [key, value] of Object.entries(rest)) {
