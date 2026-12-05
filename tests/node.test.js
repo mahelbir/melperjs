@@ -249,61 +249,69 @@ describe("base64Encode / base64Decode", () => {
 
 
 describe("bcryptHash / bcryptVerify", () => {
-    it("verifies a correct plaintext+key against its hash", () => {
-        const hashed = bcryptHash("password", {key: "secret", strength: 4});
-        assert.equal(bcryptVerify("password", hashed, {key: "secret"}), true);
+    it("returns promises", async () => {
+        const hashPromise = bcryptHash("password", {strength: 4});
+        assert.ok(hashPromise instanceof Promise);
+        const verifyPromise = bcryptVerify("password", await hashPromise);
+        assert.ok(verifyPromise instanceof Promise);
+        assert.equal(await verifyPromise, true);
     });
 
-    it("rejects a wrong plaintext or wrong key", () => {
-        const hashed = bcryptHash("password", {key: "secret", strength: 4});
-        assert.equal(bcryptVerify("password", hashed, {key: "wrong"}), false);
-        assert.equal(bcryptVerify("nope", hashed, {key: "secret"}), false);
+    it("verifies a correct plaintext+key against its hash", async () => {
+        const hashed = await bcryptHash("password", {key: "secret", strength: 4});
+        assert.equal(await bcryptVerify("password", hashed, {key: "secret"}), true);
     });
 
-    it("distinguishes long passwords that would collide under raw bcrypt (preHash=true)", () => {
+    it("rejects a wrong plaintext or wrong key", async () => {
+        const hashed = await bcryptHash("password", {key: "secret", strength: 4});
+        assert.equal(await bcryptVerify("password", hashed, {key: "wrong"}), false);
+        assert.equal(await bcryptVerify("nope", hashed, {key: "secret"}), false);
+    });
+
+    it("distinguishes long passwords that would collide under raw bcrypt (preHash=true)", async () => {
         const long = "a".repeat(75);
         const longerSuffix = long + "different";
-        const h1 = bcryptHash(long, {strength: 4});
-        const h2 = bcryptHash(longerSuffix, {strength: 4});
-        assert.equal(bcryptVerify(long, h1), true);
-        assert.equal(bcryptVerify(longerSuffix, h2), true);
-        assert.equal(bcryptVerify(long, h2), false);
-        assert.equal(bcryptVerify(longerSuffix, h1), false);
+        const h1 = await bcryptHash(long, {strength: 4});
+        const h2 = await bcryptHash(longerSuffix, {strength: 4});
+        assert.equal(await bcryptVerify(long, h1), true);
+        assert.equal(await bcryptVerify(longerSuffix, h2), true);
+        assert.equal(await bcryptVerify(long, h2), false);
+        assert.equal(await bcryptVerify(longerSuffix, h1), false);
     });
 
-    it("can disable pre-hashing for back-compat with preHash=false", () => {
-        const hashed = bcryptHash("password", {key: "secret", strength: 4, preHash: false});
-        assert.equal(bcryptVerify("password", hashed, {key: "secret", preHash: false}), true);
+    it("can disable pre-hashing for back-compat with preHash=false", async () => {
+        const hashed = await bcryptHash("password", {key: "secret", strength: 4, preHash: false});
+        assert.equal(await bcryptVerify("password", hashed, {key: "secret", preHash: false}), true);
         // Mismatched preHash flag should not verify
-        assert.equal(bcryptVerify("password", hashed, {key: "secret"}), false);
+        assert.equal(await bcryptVerify("password", hashed, {key: "secret"}), false);
     });
 
-    it("throws on a missing hash when dummy is off", () => {
-        assert.throws(() => bcryptVerify("password", null));
-        assert.throws(() => bcryptVerify("password", undefined));
+    it("rejects on a missing hash when dummy is off", async () => {
+        await assert.rejects(bcryptVerify("password", null));
+        await assert.rejects(bcryptVerify("password", undefined));
     });
 
-    it("returns false instead of throwing when dummy is set", () => {
-        assert.equal(bcryptVerify("password", null, {dummy: 4}), false);
-        assert.equal(bcryptVerify("password", "", {dummy: 4}), false);
+    it("resolves false instead of rejecting when dummy is set", async () => {
+        assert.equal(await bcryptVerify("password", null, {dummy: 4}), false);
+        assert.equal(await bcryptVerify("password", "", {dummy: 4}), false);
     });
 
-    it("spends real bcrypt work on a missing hash so timing does not leak", () => {
+    it("spends real bcrypt work on a missing hash so timing does not leak", async () => {
         const start = Date.now();
-        bcryptVerify("password", null, {dummy: true});
+        await bcryptVerify("password", null, {dummy: true});
         assert.ok(Date.now() - start > 20, "dummy path returned too fast");
     });
 
-    it("treats a number as the dummy cost factor", () => {
+    it("treats a number as the dummy cost factor", async () => {
         const start = Date.now();
-        assert.equal(bcryptVerify("password", null, {dummy: 4}), false);
+        assert.equal(await bcryptVerify("password", null, {dummy: 4}), false);
         assert.ok(Date.now() - start < 100, "dummy ignored the requested cost factor");
     });
 
-    it("ignores dummy when a real hash is given", () => {
-        const hashed = bcryptHash("password", {key: "secret", strength: 4});
-        assert.equal(bcryptVerify("password", hashed, {key: "secret", dummy: 4}), true);
-        assert.equal(bcryptVerify("wrong", hashed, {key: "secret", dummy: 4}), false);
+    it("ignores dummy when a real hash is given", async () => {
+        const hashed = await bcryptHash("password", {key: "secret", strength: 4});
+        assert.equal(await bcryptVerify("password", hashed, {key: "secret", dummy: 4}), true);
+        assert.equal(await bcryptVerify("wrong", hashed, {key: "secret", dummy: 4}), false);
     });
 });
 
