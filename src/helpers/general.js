@@ -12,3 +12,9 @@ export const MUTATOR_METHODS = {
     WeakSet: ["add", "delete"],
     Date: Object.getOwnPropertyNames(Date.prototype).filter(key => key.startsWith("set"))
 };
+
+export function replaceCharactersMiddle(characters, keptStartLength, keptEndLength, replacement) {
+    const keptStart = characters.slice(0, keptStartLength).join("");
+    const keptEnd = characters.slice(characters.length - keptEndLength).join("");
+    return keptStart + replacement + keptEnd;
+}

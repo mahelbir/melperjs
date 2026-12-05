@@ -13,6 +13,7 @@ export {splitTrim} from "./general/splitTrim.js";
 export {titleCase} from "./general/titleCase.js";
 export {castString} from "./general/castString.js";
 export {limitString} from "./general/limitString.js";
+export {maskString} from "./general/maskString.js";
 export {stripHtml} from "./general/stripHtml.js";
 export {shuffleString} from "./general/shuffleString.js";
 

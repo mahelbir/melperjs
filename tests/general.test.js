@@ -26,6 +26,7 @@ import {
     unwrapDefault,
     castString,
     limitString,
+    maskString,
     stripHtml,
     shuffleString,
     randomBoolean,
@@ -626,6 +627,83 @@ describe("limitString", () => {
     it("returns an empty string for nullish input", () => {
         assert.equal(limitString(null, 5), "");
         assert.equal(limitString(undefined, 5), "");
+        assert.equal(limitString(null, 5, "...", "middle"), "");
+    });
+
+    it("cuts the middle and splits the kept characters between both ends", () => {
+        assert.equal(limitString("abcdefghij", 7, "…", "middle"), "abc…hij");
+        assert.equal(limitString("abcdefghij", 7, "...", "middle"), "ab...ij");
+    });
+
+    it("gives the extra kept character to the start when the split is uneven", () => {
+        assert.equal(limitString("abcdefghij", 6, "...", "middle"), "ab...j");
+    });
+
+    it("cuts the start and keeps the end", () => {
+        assert.equal(limitString("abcdefghij", 7, "...", "start"), "...ghij");
+    });
+
+    it("keeps a string that fits whole at every position", () => {
+        assert.equal(limitString("short", 10, "...", "middle"), "short");
+        assert.equal(limitString("short", 10, "...", "start"), "short");
+    });
+
+    it("returns the omission alone at every position when the limit is below it", () => {
+        assert.equal(limitString("abcdefgh", 2, "...", "middle"), "...");
+        assert.equal(limitString("abcdefgh", 2, "...", "start"), "...");
+    });
+
+    it("counts an emoji as one character when it cuts the middle", () => {
+        assert.equal(limitString("🙂🙂🙂🙂🙂🙂", 5, "…", "middle"), "🙂🙂…🙂🙂");
+    });
+});
+
+describe("maskString", () => {
+    it("keeps the requested end behind a fixed mask when the string is long enough", () => {
+        assert.equal(maskString("mehmet", 0, 3), "***met");
+    });
+
+    it("keeps at most half of the string by default", () => {
+        assert.equal(maskString("arif", 0, 3), "***if");
+        assert.equal(maskString("ali", 0, 3), "***i");
+        assert.equal(maskString("a", 0, 3), "***");
+    });
+
+    it("keeps at most the given keptRatio of the string", () => {
+        assert.equal(maskString("1234567890123456", 6, 4, {keptRatio: 1}), "123456***3456");
+        assert.equal(maskString("abcdefghij", 0, 4, {keptRatio: 0.2}), "***ij");
+    });
+
+    it("keeps the start and the end around the mask", () => {
+        assert.equal(maskString("1234567890123456", 4, 4), "1234***3456");
+        assert.equal(maskString("abcdefgh", 2), "ab***");
+    });
+
+    it("shares the kept half between both ends and gives the extra character to the start", () => {
+        assert.equal(maskString("abcdef", 3, 3), "ab***f");
+    });
+
+    it("keeps the hidden part's length when maskLength is null", () => {
+        assert.equal(maskString("abcdefgh", 0, 3, {maskLength: null}), "*****fgh");
+        assert.equal(maskString("a", 0, 3, {maskLength: null}), "*");
+    });
+
+    it("uses the given mask character and mask length", () => {
+        assert.equal(maskString("4242424242424242", 0, 4, {maskLength: 4, maskCharacter: "•"}), "••••4242");
+    });
+
+    it("masks the whole string when nothing is kept", () => {
+        assert.equal(maskString("secret"), "***");
+    });
+
+    it("returns an empty string for empty or nullish input", () => {
+        assert.equal(maskString("", 0, 3), "");
+        assert.equal(maskString(null, 0, 3), "");
+        assert.equal(maskString(undefined, 0, 3), "");
+    });
+
+    it("counts an emoji as one character", () => {
+        assert.equal(maskString("🙂🙂🙂🙂", 0, 2), "***🙂🙂");
     });
 });
 
