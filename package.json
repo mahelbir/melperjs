@@ -1,7 +1,7 @@
 {
   "name": "melperjs",
   "version": "17.4.0",
-  "description": "A compact JavaScript utility library for strings, objects, tokens, hashing, cookies, proxies, file I/O, shell, and more.",
+  "description": "Utility library for the browser and Node.js",
   "keywords": [
     "utilities",
     "utils",
@@ -45,12 +45,12 @@
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
-    "es-toolkit": "^1.51.0",
-    "set-cookie-parser": "^3.1.2",
-    "xss": "^1.0.15"
+    "es-toolkit": "^1.53.2",
+    "set-cookie-parser": "^4.0.0",
+    "xss": "^1.0.17"
   },
   "devDependencies": {
-    "tsdown": "^0.22.14"
+    "tsdown": "^0.23.8"
   },
   "publishConfig": {
     "access": "public"

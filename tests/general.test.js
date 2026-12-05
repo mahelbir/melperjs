@@ -918,6 +918,15 @@ describe("cookiesFromResponse / cookiesToHeader / cookiesFromHeader", () => {
         assert.deepEqual(cookiesFromResponse(res), {a: "1", b: "2"});
     });
 
+    it("cookiesFromResponse logs nothing for malformed cookie attributes", (t) => {
+        const consoleWarn = t.mock.method(console, "warn", () => {});
+        const consoleError = t.mock.method(console, "error", () => {});
+        const res = {headers: {"set-cookie": ["a=1; Expires=Wed, 21 Oct 2026 07:28:00 PST", "b=2; Max-Age=abc"]}};
+        assert.deepEqual(cookiesFromResponse(res), {a: "1", b: "2"});
+        assert.equal(consoleWarn.mock.callCount(), 0);
+        assert.equal(consoleError.mock.callCount(), 0);
+    });
+
     it("cookiesToHeader serializes a map into a cookie header string", () => {
         assert.equal(cookiesToHeader({a: "1", b: "2"}), "a=1; b=2");
     });
