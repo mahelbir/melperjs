@@ -13,18 +13,18 @@ export function normalizeProxy(proxy, protocol = "http") {
     let auth = "";
     let body = proxy;
 
-    const atIdx = body.lastIndexOf("@");
-    if (atIdx !== -1) {
-        auth = body.slice(0, atIdx) + "@";
-        body = body.slice(atIdx + 1);
+    const atIndex = body.lastIndexOf("@");
+    if (atIndex !== -1) {
+        auth = body.slice(0, atIndex) + "@";
+        body = body.slice(atIndex + 1);
     }
 
     if (!auth) {
         /* Note: when host is single-token (e.g. "localhost") AND password is all-digit port-shaped,
          the heuristic stays ambiguous; prefer `user:pass@host:port` for those cases. */
         const parts = body.split(":");
-        const isPort = (s) => /^\d+$/.test(s) && +s >= 1 && +s <= 65535;
-        const isHost = (s) => s.includes(".") || /[a-z]/i.test(s);
+        const isPort = (segment) => /^\d+$/.test(segment) && +segment >= 1 && +segment <= 65535;
+        const isHost = (segment) => segment.includes(".") || /[a-z]/i.test(segment);
         if (parts.length === 4) {
             if (isPort(parts[3]) && !isPort(parts[1])) {
                 // user:pass:host:port

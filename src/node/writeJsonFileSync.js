@@ -1,6 +1,6 @@
 import fs from "fs";
 
-export function writeJsonFileSync(filePath, data) {
-    const jsonData = JSON.stringify(data);
-    return fs.writeFileSync(filePath, jsonData, 'utf8');
+export function writeJsonFileSync(filePath, fileContent) {
+    const fileText = JSON.stringify(fileContent);
+    return fs.writeFileSync(filePath, fileText, "utf8");
 }

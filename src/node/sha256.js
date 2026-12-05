@@ -1,5 +1,5 @@
 import {hash} from "./hash.js";
 
-export function sha256(data) {
-    return hash("sha256", data);
+export function sha256(hashInput) {
+    return hash("sha256", hashInput);
 }

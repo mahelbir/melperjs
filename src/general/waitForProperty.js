@@ -1,4 +1,4 @@
-export function waitForProperty(object, property, timeoutMs, interval = 100) {
+export function waitForProperty(object, property, timeoutMs, intervalMs = 100) {
     return new Promise((resolve, reject) => {
         if (Object.hasOwn(object, property)) {
             resolve(object[property]);
@@ -13,6 +13,6 @@ export function waitForProperty(object, property, timeoutMs, interval = 100) {
                 clearInterval(checkProperty);
                 reject(new Error(`Property "${property}" did not appear within ${timeoutMs}ms`));
             }
-        }, interval);
+        }, intervalMs);
     });
 }

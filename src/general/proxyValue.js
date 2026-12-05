@@ -9,10 +9,10 @@ export function proxyValue(rawProxy, replacements = {}) {
     if (list.length === 0) return null;
     const picked = list[randomInteger(0, list.length)];
 
-    let result = normalizeProxy(picked);
-    if (!result) return null;
+    let proxyUrl = normalizeProxy(picked);
+    if (!proxyUrl) return null;
 
-    if (result.includes("{")) {
+    if (proxyUrl.includes("{")) {
         const {SESSION, ...rest} = replacements;
         let sessionValue;
         if (!SESSION && SESSION !== 0) {
@@ -22,12 +22,12 @@ export function proxyValue(rawProxy, replacements = {}) {
         } else {
             sessionValue = seedHex(String(SESSION), 8);
         }
-        result = result.replace("{SESSION}", sessionValue);
+        proxyUrl = proxyUrl.replace("{SESSION}", sessionValue);
         for (const [key, value] of Object.entries(rest)) {
-            const v = typeof value === "function" ? value() : String(value);
-            result = result.replace(`{${key}}`, v);
+            const replacementText = typeof value === "function" ? value() : String(value);
+            proxyUrl = proxyUrl.replace(`{${key}}`, replacementText);
         }
     }
 
-    return result;
+    return proxyUrl;
 }

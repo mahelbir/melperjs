@@ -1,3 +1,3 @@
-export function base64Encode(data) {
-    return Buffer.from(data).toString('base64');
+export function base64Encode(rawInput) {
+    return Buffer.from(rawInput).toString("base64");
 }

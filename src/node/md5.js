@@ -1,5 +1,5 @@
 import {hash} from "./hash.js";
 
-export function md5(data) {
-    return hash("md5", data);
+export function md5(hashInput) {
+    return hash("md5", hashInput);
 }

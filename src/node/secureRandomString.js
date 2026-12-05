@@ -10,11 +10,11 @@ export function secureRandomString(length, useNumbers = true, useUppercase = fal
     const size = characters.length;
     const limit = 256 - (256 % size);
 
-    let result = '';
-    while (result.length < length) {
-        for (const byte of crypto.randomBytes(length - result.length)) {
-            if (byte < limit) result += characters[byte % size];
+    let randomText = "";
+    while (randomText.length < length) {
+        for (const byte of crypto.randomBytes(length - randomText.length)) {
+            if (byte < limit) randomText += characters[byte % size];
         }
     }
-    return result;
+    return randomText;
 }

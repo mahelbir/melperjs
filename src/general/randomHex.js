@@ -1,9 +1,9 @@
 import {CONSTANTS} from "./CONSTANTS.js";
 
 export function randomHex(length) {
-    let result = '';
+    let hex = "";
     for (let i = 0; i < length; i++) {
-        result += CONSTANTS.HEXADECIMAL[(Math.random() * 16) | 0];
+        hex += CONSTANTS.HEXADECIMAL[(Math.random() * 16) | 0];
     }
-    return result;
+    return hex;
 }

@@ -5,24 +5,24 @@ export function parseProxy(proxy, protocol = "http") {
     if (!normalized) return null;
 
     const [scheme, rest] = normalized.split("://");
-    const atIdx = rest.lastIndexOf("@");
-    const authPart = atIdx === -1 ? null : rest.slice(0, atIdx);
-    const hostPart = atIdx === -1 ? rest : rest.slice(atIdx + 1);
+    const atIndex = rest.lastIndexOf("@");
+    const authPart = atIndex === -1 ? null : rest.slice(0, atIndex);
+    const hostPart = atIndex === -1 ? rest : rest.slice(atIndex + 1);
 
     const [host, port] = hostPart.split(":");
-    const result = {
+    const parsedProxy = {
         protocol: scheme,
         host,
         port: parseInt(port, 10),
     };
 
     if (authPart !== null) {
-        const colonIdx = authPart.indexOf(":");
-        const [username, password] = colonIdx === -1
+        const colonIndex = authPart.indexOf(":");
+        const [username, password] = colonIndex === -1
             ? [authPart, ""]
-            : [authPart.slice(0, colonIdx), authPart.slice(colonIdx + 1)];
-        result.auth = {username, password};
+            : [authPart.slice(0, colonIndex), authPart.slice(colonIndex + 1)];
+        parsedProxy.auth = {username, password};
     }
 
-    return result;
+    return parsedProxy;
 }

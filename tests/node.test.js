@@ -345,7 +345,7 @@ describe("readJsonFileSync / writeJsonFileSync", () => {
 
 
 describe("clearDirectory", () => {
-    it("removes files and nested directories but keeps the root when keepDir=true", async () => {
+    it("removes files and nested directories but keeps the root when shouldKeepDirectory=true", async () => {
         const dir = tmpPath("clean-keep");
         await fsp.mkdir(path.join(dir, "nested"), {recursive: true});
         await fsp.writeFile(path.join(dir, "a.txt"), "hello");
@@ -358,7 +358,7 @@ describe("clearDirectory", () => {
         assert.deepEqual(entries, []);
     });
 
-    it("removes the root directory itself when keepDir=false", async () => {
+    it("removes the root directory itself when shouldKeepDirectory=false", async () => {
         const dir = tmpPath("clean-remove");
         await fsp.mkdir(dir, {recursive: true});
         await fsp.writeFile(path.join(dir, "x.txt"), "data");
@@ -368,7 +368,7 @@ describe("clearDirectory", () => {
         assert.equal(fs.existsSync(dir), false);
     });
 
-    it("creates the directory when missing and keepDir=true", async () => {
+    it("creates the directory when missing and shouldKeepDirectory=true", async () => {
         const dir = tmpPath("clean-create");
         await clearDirectory(dir, true);
         assert.ok(fs.existsSync(dir));

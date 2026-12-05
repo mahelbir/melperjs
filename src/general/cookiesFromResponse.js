@@ -1,10 +1,10 @@
 import setCookieParser from "set-cookie-parser";
 
 export function cookiesFromResponse(response, decodeValues = false) {
-    const obj = {};
+    const cookieValues = {};
     const cookies = setCookieParser.parse(response, {decodeValues});
     for (const cookie of cookies) {
-        obj[cookie.name] = cookie.value;
+        cookieValues[cookie.name] = cookie.value;
     }
-    return obj;
+    return cookieValues;
 }
