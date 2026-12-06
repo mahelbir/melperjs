@@ -350,21 +350,28 @@ describe("coerceObjectNumbers / coerceObjectIntegers / coerceObjectStrings", () 
 describe("findNodeByKey", () => {
     it("returns the nearest node containing the given key", () => {
         const tree = {a: {b: {c: 1, target: "x"}}};
-        assert.deepEqual(findNodeByKey("target", tree), {c: 1, target: "x"});
+        assert.deepEqual(findNodeByKey(tree, "target"), {c: 1, target: "x"});
     });
 
-    it("matches by key/value pair when provided", () => {
+    it("matches by key and expectedValue when provided", () => {
         const tree = {a: {flag: false}, b: {flag: true}};
-        assert.deepEqual(findNodeByKey("flag", tree, true), {flag: true});
+        assert.deepEqual(findNodeByKey(tree, "flag", true), {flag: true});
     });
 
-    it("matches falsy pair values (false / 0 / empty string)", () => {
-        assert.deepEqual(findNodeByKey("flag", {a: {flag: true}, b: {flag: false}}, false), {flag: false});
-        assert.deepEqual(findNodeByKey("count", {a: {count: 3}, b: {count: 0}}, 0), {count: 0});
+    it("matches falsy and null expected values", () => {
+        assert.deepEqual(findNodeByKey({a: {flag: true}, b: {flag: false}}, "flag", false), {flag: false});
+        assert.deepEqual(findNodeByKey({a: {count: 3}, b: {count: 0}}, "count", 0), {count: 0});
+        assert.deepEqual(findNodeByKey({a: {id: 1}, b: {id: null}}, "id", null), {id: null});
     });
 
     it("returns null when nothing matches", () => {
-        assert.equal(findNodeByKey("missing", {a: 1}), null);
+        assert.equal(findNodeByKey({a: 1}, "missing"), null);
+    });
+
+    it("stops at circular references", () => {
+        const tree = {a: {}};
+        tree.a.back = tree;
+        assert.equal(findNodeByKey(tree, "missing"), null);
     });
 });
 

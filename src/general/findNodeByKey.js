@@ -1,12 +1,16 @@
-export function findNodeByKey(key, node, pair = null) {
-    if (node && typeof node === "object") {
-        if (Object.hasOwn(node, key) && (pair === null || node[key] === pair)) {
-            return node;
+export function findNodeByKey(node, key, expectedValue = undefined) {
+    const visitedNodes = new WeakSet();
+    const searchNode = (currentNode) => {
+        if (!currentNode || typeof currentNode !== "object" || visitedNodes.has(currentNode)) return null;
+        visitedNodes.add(currentNode);
+        if (Object.hasOwn(currentNode, key) && (expectedValue === undefined || currentNode[key] === expectedValue)) {
+            return currentNode;
         }
-        for (const childKey of Object.keys(node)) {
-            const childMatch = findNodeByKey(key, node[childKey], pair);
+        for (const childNode of Object.values(currentNode)) {
+            const childMatch = searchNode(childNode);
             if (childMatch) return childMatch;
         }
-    }
-    return null;
+        return null;
+    };
+    return searchNode(node);
 }
