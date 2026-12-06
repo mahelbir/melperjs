@@ -1,12 +1,23 @@
 import {execFileAsync} from "../helpers/node.js";
 
-export async function gitVersion() {
+export async function gitVersion({timeZone = "UTC"} = {}) {
+    const commitDateFormat = new Intl.DateTimeFormat("en-US", {
+        timeZone,
+        year: "2-digit",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23"
+    });
     try {
         const {stdout} = await execFileAsync("git", ["show", "-s", "--format=%ct", "HEAD"], {encoding: "utf8"});
         const timestamp = parseInt(stdout.trim(), 10);
         if (isNaN(timestamp)) return "1.0";
-        const iso = new Date(timestamp * 1000).toISOString();
-        return `${iso.slice(2, 4)}${iso.slice(5, 7)}${iso.slice(8, 10)}.${iso.slice(11, 13)}${iso.slice(14, 16)}`;
+        const commitDateParts = Object.fromEntries(
+            commitDateFormat.formatToParts(new Date(timestamp * 1000)).map(({type, value}) => [type, value])
+        );
+        return `${commitDateParts.year}${commitDateParts.month}${commitDateParts.day}.${commitDateParts.hour}${commitDateParts.minute}`;
     } catch {
         return "1.0";
     }

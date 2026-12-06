@@ -222,6 +222,17 @@ describe("gitVersion", () => {
         assert.equal(typeof v, "string");
         assert.ok(v === "1.0" || /^\d{6}\.\d{4}$/.test(v), `unexpected version: ${v}`);
     });
+
+    it("shifts the version to the given timeZone", async () => {
+        const utcVersion = await gitVersion();
+        const shiftedVersion = await gitVersion({timeZone: "Etc/GMT-12"});
+        assert.ok(shiftedVersion === "1.0" || /^\d{6}\.\d{4}$/.test(shiftedVersion), `unexpected version: ${shiftedVersion}`);
+        if (utcVersion !== "1.0") assert.notEqual(shiftedVersion, utcVersion);
+    });
+
+    it("rejects an invalid timeZone", async () => {
+        await assert.rejects(gitVersion({timeZone: "Mars/Base"}), RangeError);
+    });
 });
 
 
