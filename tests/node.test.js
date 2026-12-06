@@ -290,6 +290,25 @@ describe("encodeBase64 / decodeBase64", () => {
     it("respects the encoding parameter", () => {
         assert.equal(decodeBase64("YWJj", "hex"), "616263");
     });
+
+    it("encodes to the URL-safe alphabet without padding when urlSafe is true", () => {
+        assert.equal(encodeBase64("hi?>"), "aGk/Pg==");
+        assert.equal(encodeBase64("hi?>", {urlSafe: true}), "aGk_Pg");
+    });
+
+    it("decodes URL-safe, unpadded and line-wrapped input", () => {
+        assert.equal(decodeBase64("aGk_Pg"), "hi?>");
+        assert.equal(decodeBase64("YWI"), "ab");
+        assert.equal(decodeBase64("YW\nJj\r\n"), "abc");
+    });
+
+    it("throws a SyntaxError for invalid input unless throwOnError is false", () => {
+        assert.throws(() => decodeBase64("not base64!!"), SyntaxError);
+        assert.throws(() => decodeBase64("YWJjZ"), SyntaxError);
+        assert.throws(() => decodeBase64("YW=Jj"), SyntaxError);
+        assert.throws(() => decodeBase64("YWI=="), SyntaxError);
+        assert.equal(typeof decodeBase64("not base64!!", "utf8", {throwOnError: false}), "string");
+    });
 });
 
 

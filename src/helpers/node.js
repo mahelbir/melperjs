@@ -4,6 +4,7 @@ import {BlockList} from "net";
 import {promisify} from "util";
 
 export const BCRYPT_STRENGTH = 12;
+export const BASE64_PATTERN = /^[A-Za-z0-9+/_-]*={0,2}$/;
 
 export const execAsync = promisify(exec);
 export const execFileAsync = promisify(execFile);
@@ -29,6 +30,14 @@ export function digest(algorithm, hashInput) {
 export function bcryptInput(plainText, key, preHash) {
     const input = plainText + key;
     return preHash ? digest("sha256", input) : input;
+}
+
+export function isValidBase64(base64Input) {
+    if (typeof base64Input !== "string") return false;
+    const compactInput = base64Input.replace(/\s+/g, "");
+    if (!BASE64_PATTERN.test(compactInput)) return false;
+    const unpaddedLength = compactInput.replace(/=+$/, "").length;
+    return unpaddedLength % 4 !== 1 && (!compactInput.endsWith("=") || compactInput.length % 4 === 0);
 }
 
 export function parseJsonFileText(fileText) {
