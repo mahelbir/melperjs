@@ -890,6 +890,17 @@ describe("mulberry32", () => {
             assert.ok(v >= 0 && v < 1);
         }
     });
+
+    it("matches the reference Mulberry32 output", () => {
+        const rng = mulberry32(12345);
+        assert.equal(rng() * 4294967296, 4207900869);
+        assert.equal(rng() * 4294967296, 1317490944);
+    });
+
+    it("seeds a string with its FNV-1a hash and truncates a fractional seed", () => {
+        assert.equal(mulberry32("abc")(), mulberry32(0x1a47e90b)());
+        assert.equal(mulberry32(42.9)(), mulberry32(42)());
+    });
 });
 
 
@@ -914,14 +925,20 @@ describe("hexFromSeed", () => {
 
 describe("fnv1a", () => {
     it("matches the published FNV-1a 32-bit vectors", () => {
-        assert.equal(parseInt(fnv1a(""), 36), 0x811c9dc5);
-        assert.equal(parseInt(fnv1a("a"), 36), 0xe40c292c);
-        assert.equal(parseInt(fnv1a("foobar"), 36), 0xbf9cf968);
+        assert.equal(fnv1a(""), "811c9dc5");
+        assert.equal(fnv1a("a"), "e40c292c");
+        assert.equal(fnv1a("foobar"), "bf9cf968");
     });
 
     it("hashes UTF-8 bytes rather than UTF-16 code units", () => {
-        assert.equal(parseInt(fnv1a("ğ"), 36), 1888488164);
-        assert.equal(parseInt(fnv1a("\u{1D11E}"), 36), 997838904);
+        assert.equal(fnv1a("ğ"), (1888488164).toString(16).padStart(8, "0"));
+        assert.equal(fnv1a("\u{1D11E}"), (997838904).toString(16).padStart(8, "0"));
+    });
+
+    it("always returns 8 hex characters", () => {
+        for (const text of ["", "x", "melperjs", "çğıöşü"]) {
+            assert.match(fnv1a(text), /^[0-9a-f]{8}$/);
+        }
     });
 
     it("is deterministic and separates near-identical inputs", () => {

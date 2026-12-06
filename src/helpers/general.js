@@ -15,6 +15,15 @@ export const MUTATOR_METHODS = {
     Date: Object.getOwnPropertyNames(Date.prototype).filter(key => key.startsWith("set"))
 };
 
+export function computeFnv1a(text) {
+    let fnvHash = FNV_OFFSET_BASIS;
+    for (const byte of TEXT_ENCODER.encode(text)) {
+        fnvHash ^= byte;
+        fnvHash = Math.imul(fnvHash, FNV_PRIME);
+    }
+    return fnvHash >>> 0;
+}
+
 export function convertToJsonValue(key, value) {
     if (value instanceof Map) return Object.fromEntries(value);
     if (value instanceof Set) return Array.from(value);
