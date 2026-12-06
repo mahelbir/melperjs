@@ -5,11 +5,12 @@ import {replaceCharactersMiddle} from "../helpers/general.js";
 /**
  * @param {string | null | undefined} string
  * @param {number} [limit=35]
- * @param {string} [omission="..."]
- * @param {"start" | "middle" | "end"} [position="end"]
+ * @param {object} [options]
+ * @param {string} [options.omission="..."]
+ * @param {"start" | "middle" | "end"} [options.position="end"]
  * @returns {string}
  */
-export function limitString(string, limit = 35, omission = "...", position = "end") {
+export function limitString(string, limit = 35, {omission = "...", position = "end"} = {}) {
     const text = castString(string);
     if (position !== "start" && position !== "middle") {
         return truncate(text, {length: limit, omission});

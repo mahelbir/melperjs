@@ -1,6 +1,6 @@
 import {isBlank} from "./isBlank.js";
 
-export function Exception(message, response = {}, name = null) {
+export function Exception(message, {response = {}, name = null} = {}) {
     const error = Reflect.construct(Error, [message], Exception);
     error.name = name || "Exception";
     error.response = response;

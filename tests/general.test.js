@@ -72,21 +72,21 @@ describe("Exception", () => {
     });
 
     it("honors custom name and response", () => {
-        const err = Exception("nope", {status: 404, data: "x"}, "NotFound");
+        const err = Exception("nope", {response: {status: 404, data: "x"}, name: "NotFound"});
         assert.equal(err.name, "NotFound");
         assert.equal(err.response.status, 404);
         assert.equal(err.response.data, "x");
     });
 
     it("normalizes empty or nullish response to {}", () => {
-        assert.deepEqual(Exception("e", null).response, {});
-        assert.deepEqual(Exception("e", undefined).response, {});
-        assert.deepEqual(Exception("e", {}).response, {});
+        assert.deepEqual(Exception("e", {response: null}).response, {});
+        assert.deepEqual(Exception("e", {response: undefined}).response, {});
+        assert.deepEqual(Exception("e", {response: {}}).response, {});
     });
 
     it("works with and without new and passes instanceof Exception", () => {
-        const plainError = Exception("plain", {status: 500});
-        const constructedError = new Exception("constructed", {status: 500});
+        const plainError = Exception("plain", {response: {status: 500}});
+        const constructedError = new Exception("constructed", {response: {status: 500}});
         for (const error of [plainError, constructedError]) {
             assert.ok(error instanceof Exception);
             assert.ok(error instanceof Error);
@@ -101,9 +101,9 @@ describe("Exception", () => {
 
 describe("forever", () => {
     it("rejects when cooldown is not positive", async () => {
-        await assert.rejects(forever(0, async () => {}), /positive number/);
-        await assert.rejects(forever(-1, async () => {}), /positive number/);
-        await assert.rejects(forever(null, async () => {}), /positive number/);
+        await assert.rejects(forever(async () => {}, 0), /positive number/);
+        await assert.rejects(forever(async () => {}, -1), /positive number/);
+        await assert.rejects(forever(async () => {}, null), /positive number/);
     });
 });
 
@@ -140,7 +140,7 @@ describe("retry", () => {
             calls++;
             if (calls < 2) throw new Error("fail");
             return "ok";
-        }, 5);
+        }, {maxAttempts: 5});
         assert.equal(result, "ok");
         assert.equal(calls, 2);
     });
@@ -150,8 +150,7 @@ describe("retry", () => {
         await assert.rejects(
             retry(
                 async () => {throw new Error("nope");},
-                3,
-                (error, attempt) => errors.push([attempt, error.message])
+                {maxAttempts: 3, onError: (error, attempt) => errors.push([attempt, error.message])}
             ),
             /nope/
         );
@@ -161,7 +160,7 @@ describe("retry", () => {
 
     it("waits delayMs between attempts but not after the last", async () => {
         const start = Date.now();
-        await assert.rejects(retry(async () => {throw new Error("x");}, 3, null, {delayMs: 30}));
+        await assert.rejects(retry(async () => {throw new Error("x");}, {maxAttempts: 3, delayMs: 30}));
         const elapsed = Date.now() - start;
         assert.ok(elapsed >= 55, `expected >=55ms, got ${elapsed}ms`);
         assert.ok(elapsed < 120, `expected <120ms, got ${elapsed}ms`);
@@ -170,7 +169,7 @@ describe("retry", () => {
     it("applies exponential backoff when backoffFactor > 1", async () => {
         // 4 attempts, delayMs=10, factor=2 → delays of 10, 20, 40 = 70ms total
         const start = Date.now();
-        await assert.rejects(retry(async () => {throw new Error("x");}, 4, null, {delayMs: 10, backoffFactor: 2}));
+        await assert.rejects(retry(async () => {throw new Error("x");}, {maxAttempts: 4, delayMs: 10, backoffFactor: 2}));
         const elapsed = Date.now() - start;
         assert.ok(elapsed >= 65, `expected >=65ms, got ${elapsed}ms`);
         assert.ok(elapsed < 130, `expected <130ms, got ${elapsed}ms`);
@@ -181,7 +180,7 @@ describe("retry", () => {
         controller.abort();
         let calls = 0;
         await assert.rejects(
-            retry(async () => {calls++;}, 3, null, {signal: controller.signal}),
+            retry(async () => {calls++;}, {maxAttempts: 3, signal: controller.signal}),
             /aborted/
         );
         assert.equal(calls, 0);
@@ -192,7 +191,7 @@ describe("retry", () => {
         setTimeout(() => controller.abort(), 30);
         const start = Date.now();
         await assert.rejects(
-            retry(async () => {throw new Error("x");}, 10, null, {delayMs: 500, signal: controller.signal}),
+            retry(async () => {throw new Error("x");}, {maxAttempts: 10, delayMs: 500, signal: controller.signal}),
             /aborted/
         );
         assert.ok(Date.now() - start < 200, "abort should cut the delay short");
@@ -244,7 +243,7 @@ describe("isBlank", () => {
 describe("titleCase", () => {
     it("titleCase upper-cases each word with the given separator", () => {
         assert.equal(titleCase("hello world"), "Hello World");
-        assert.equal(titleCase("a-b-c", "-"), "A-B-C");
+        assert.equal(titleCase("a-b-c", {separator: "-"}), "A-B-C");
     });
 
     it("leaves the rest of each word untouched", () => {
@@ -252,14 +251,14 @@ describe("titleCase", () => {
     });
 
     it("applies locale-aware casing when a locale is given", () => {
-        assert.equal(titleCase("ışık istanbul", " ", "tr"), "Işık İstanbul");
-        assert.equal(titleCase("ışık istanbul", " ", "en"), "Işık Istanbul");
-        assert.equal(titleCase("izmir-istanbul", "-", "tr"), "İzmir-İstanbul");
+        assert.equal(titleCase("ışık istanbul", {locale: "tr"}), "Işık İstanbul");
+        assert.equal(titleCase("ışık istanbul", {locale: "en"}), "Işık Istanbul");
+        assert.equal(titleCase("izmir-istanbul", {separator: "-", locale: "tr"}), "İzmir-İstanbul");
     });
 
     it("returns an empty string for nullish input", () => {
         assert.equal(titleCase(null), "");
-        assert.equal(titleCase(undefined, " ", "tr"), "");
+        assert.equal(titleCase(undefined, {locale: "tr"}), "");
     });
 });
 
@@ -617,7 +616,7 @@ describe("limitString", () => {
 
     it("truncates and appends the omission marker", () => {
         assert.equal(limitString("abcdefghijk", 8), "abcde...");
-        assert.equal(limitString("abcdefghijk", 8, "!"), "abcdefg!");
+        assert.equal(limitString("abcdefghijk", 8, {omission: "!"}), "abcdefg!");
     });
 
     it("never exceeds the limit when it is shorter than the omission", () => {
@@ -627,34 +626,34 @@ describe("limitString", () => {
     it("returns an empty string for nullish input", () => {
         assert.equal(limitString(null, 5), "");
         assert.equal(limitString(undefined, 5), "");
-        assert.equal(limitString(null, 5, "...", "middle"), "");
+        assert.equal(limitString(null, 5, {position: "middle"}), "");
     });
 
     it("cuts the middle and splits the kept characters between both ends", () => {
-        assert.equal(limitString("abcdefghij", 7, "…", "middle"), "abc…hij");
-        assert.equal(limitString("abcdefghij", 7, "...", "middle"), "ab...ij");
+        assert.equal(limitString("abcdefghij", 7, {omission: "…", position: "middle"}), "abc…hij");
+        assert.equal(limitString("abcdefghij", 7, {position: "middle"}), "ab...ij");
     });
 
     it("gives the extra kept character to the start when the split is uneven", () => {
-        assert.equal(limitString("abcdefghij", 6, "...", "middle"), "ab...j");
+        assert.equal(limitString("abcdefghij", 6, {position: "middle"}), "ab...j");
     });
 
     it("cuts the start and keeps the end", () => {
-        assert.equal(limitString("abcdefghij", 7, "...", "start"), "...ghij");
+        assert.equal(limitString("abcdefghij", 7, {position: "start"}), "...ghij");
     });
 
     it("keeps a string that fits whole at every position", () => {
-        assert.equal(limitString("short", 10, "...", "middle"), "short");
-        assert.equal(limitString("short", 10, "...", "start"), "short");
+        assert.equal(limitString("short", 10, {position: "middle"}), "short");
+        assert.equal(limitString("short", 10, {position: "start"}), "short");
     });
 
     it("returns the omission alone at every position when the limit is below it", () => {
-        assert.equal(limitString("abcdefgh", 2, "...", "middle"), "...");
-        assert.equal(limitString("abcdefgh", 2, "...", "start"), "...");
+        assert.equal(limitString("abcdefgh", 2, {position: "middle"}), "...");
+        assert.equal(limitString("abcdefgh", 2, {position: "start"}), "...");
     });
 
     it("counts an emoji as one character when it cuts the middle", () => {
-        assert.equal(limitString("🙂🙂🙂🙂🙂🙂", 5, "…", "middle"), "🙂🙂…🙂🙂");
+        assert.equal(limitString("🙂🙂🙂🙂🙂🙂", 5, {omission: "…", position: "middle"}), "🙂🙂…🙂🙂");
     });
 });
 
@@ -798,7 +797,7 @@ describe("randomUuid", () => {
     });
 
     it("removes dashes when useDashes=false", () => {
-        const id = randomUuid(false);
+        const id = randomUuid({useDashes: false});
         assert.equal(id.length, 32);
         assert.match(id, /^[0-9a-f]{32}$/);
     });
@@ -916,6 +915,12 @@ describe("cookiesFromResponse / cookiesToHeader / cookiesFromHeader", () => {
     it("cookiesFromResponse parses set-cookie headers into a flat name/value map", () => {
         const res = {headers: {"set-cookie": ["a=1; Path=/", "b=2; Path=/"]}};
         assert.deepEqual(cookiesFromResponse(res), {a: "1", b: "2"});
+    });
+
+    it("cookiesFromResponse decodes values when decodeValues is true", () => {
+        const res = {headers: {"set-cookie": ["a=hello%20world; Path=/"]}};
+        assert.deepEqual(cookiesFromResponse(res), {a: "hello%20world"});
+        assert.deepEqual(cookiesFromResponse(res, {decodeValues: true}), {a: "hello world"});
     });
 
     it("cookiesFromResponse logs nothing for malformed cookie attributes", (t) => {

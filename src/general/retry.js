@@ -1,7 +1,7 @@
 import {AbortError} from "es-toolkit/error";
 import {delay} from "es-toolkit/promise";
 
-export async function retry(task, maxAttempts = 1, onError = null, {delayMs = 0, backoffFactor = 1, signal = null} = {}) {
+export async function retry(task, {maxAttempts = 1, onError = null, delayMs = 0, backoffFactor = 1, signal = null} = {}) {
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
         if (signal?.aborted) throw new AbortError();
         try {

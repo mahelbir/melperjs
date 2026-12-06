@@ -2,7 +2,7 @@ import {delay} from "es-toolkit/promise";
 
 import {isPositiveNumber} from "./isPositiveNumber.js";
 
-export async function forever(delayMs, task, onError = null, onFinally = null) {
+export async function forever(task, delayMs, {onError = null, onFinally = null} = {}) {
     if (!isPositiveNumber(delayMs))
         throw new Error("delayMs must be a positive number");
 

@@ -100,7 +100,7 @@ describe("secureRandomUuid", () => {
     });
 
     it("strips dashes when requested", () => {
-        const id = secureRandomUuid(false);
+        const id = secureRandomUuid({useDashes: false});
         assert.equal(id.length, 32);
         assert.match(id, /^[0-9a-f]{32}$/);
     });
@@ -458,7 +458,7 @@ describe("clearDir", () => {
         await fsp.writeFile(path.join(dir, "a.txt"), "hello");
         await fsp.writeFile(path.join(dir, "nested", "b.txt"), "world");
 
-        await clearDir(dir, true);
+        await clearDir(dir);
 
         assert.ok(fs.existsSync(dir));
         const entries = await fsp.readdir(dir);
@@ -470,14 +470,14 @@ describe("clearDir", () => {
         await fsp.mkdir(dir, {recursive: true});
         await fsp.writeFile(path.join(dir, "x.txt"), "data");
 
-        await clearDir(dir, false);
+        await clearDir(dir, {keepDir: false});
 
         assert.equal(fs.existsSync(dir), false);
     });
 
     it("creates the directory when missing and keepDir=true", async () => {
         const dir = tmpPath("clean-create");
-        await clearDir(dir, true);
+        await clearDir(dir);
         assert.ok(fs.existsSync(dir));
     });
 });
