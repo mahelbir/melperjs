@@ -1,3 +1,5 @@
+import {isPlainObject} from "es-toolkit/predicate";
+
 export const FNV_OFFSET_BASIS = 0x811c9dc5;
 export const FNV_PRIME = 0x01000193;
 export const TEXT_ENCODER = new TextEncoder();
@@ -12,6 +14,20 @@ export const MUTATOR_METHODS = {
     WeakSet: ["add", "delete"],
     Date: Object.getOwnPropertyNames(Date.prototype).filter(key => key.startsWith("set"))
 };
+
+export function coerceObjectLeaves(object, coerceLeaf, visitedObjects = new WeakSet()) {
+    if (visitedObjects.has(object)) return object;
+    visitedObjects.add(object);
+    for (const key of Object.keys(object)) {
+        const value = object[key];
+        if (Array.isArray(value) || isPlainObject(value)) {
+            coerceObjectLeaves(value, coerceLeaf, visitedObjects);
+        } else {
+            object[key] = coerceLeaf(value);
+        }
+    }
+    return object;
+}
 
 export function replaceCharactersMiddle(characters, keptStartLength, keptEndLength, replacement) {
     const keptStart = characters.slice(0, keptStartLength).join("");

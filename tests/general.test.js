@@ -18,10 +18,10 @@ import {
     isPositiveNumber,
     coerceObjectNumbers,
     coerceObjectIntegers,
+    coerceObjectStrings,
     findNodeByKey,
     waitForProperty,
     shuffleObject,
-    stringifyObjectValues,
     deepFreeze,
     unwrapDefault,
     castString,
@@ -294,7 +294,7 @@ describe("isPositiveNumber", () => {
 });
 
 
-describe("coerceObjectNumbers / coerceObjectIntegers", () => {
+describe("coerceObjectNumbers / coerceObjectIntegers / coerceObjectStrings", () => {
     it("coerceObjectNumbers converts strict numeric strings to numbers in place", () => {
         const obj = {a: "1.5", b: "2", c: "x", d: "1_000", e: 3, f: "002", g: "1,000", h: "12abc", i: "0xFF"};
         const result = coerceObjectNumbers(obj);
@@ -319,6 +319,30 @@ describe("coerceObjectNumbers / coerceObjectIntegers", () => {
         assert.equal(obj.d, 2);
         assert.equal(obj.e, -7);
         assert.equal(obj.f, "12abc");
+    });
+
+    it("coerces nested plain objects and arrays but leaves other objects as leaves", () => {
+        const createdAt = new Date(0);
+        const obj = {a: "1", nested: {b: "2.5", list: ["3", "x", {c: "-4"}]}, createdAt};
+        coerceObjectNumbers(obj);
+        assert.deepEqual(obj, {a: 1, nested: {b: 2.5, list: [3, "x", {c: -4}]}, createdAt});
+        assert.strictEqual(obj.createdAt, createdAt);
+        assert.deepEqual(coerceObjectIntegers({list: ["7", "7.5"]}), {list: [7, "7.5"]});
+    });
+
+    it("coerceObjectStrings converts every leaf with castString and mutates the input", () => {
+        const obj = {a: 1, b: {c: true, d: null, e: undefined, list: [2, "x"]}};
+        const result = coerceObjectStrings(obj);
+        assert.strictEqual(result, obj);
+        assert.deepEqual(obj, {a: "1", b: {c: "true", d: "", e: "", list: ["2", "x"]}});
+    });
+
+    it("stops at circular references", () => {
+        const obj = {a: "1"};
+        obj.self = obj;
+        coerceObjectNumbers(obj);
+        assert.equal(obj.a, 1);
+        assert.strictEqual(obj.self, obj);
     });
 });
 
@@ -364,18 +388,6 @@ describe("shuffleObject", () => {
         const shuffled = shuffleObject(input);
         assert.deepEqual(Object.keys(shuffled).sort(), ["a", "b", "c", "d"]);
         assert.deepEqual(Object.values(shuffled).sort(), [1, 2, 3, 4]);
-    });
-});
-
-
-describe("stringifyObjectValues", () => {
-    it("recursively converts every leaf to string and mutates the input", () => {
-        const obj = {a: 1, b: {c: true, d: null}};
-        const result = stringifyObjectValues(obj);
-        assert.strictEqual(result, obj);
-        assert.equal(obj.a, "1");
-        assert.equal(obj.b.c, "true");
-        assert.equal(obj.b.d, "null");
     });
 });
 

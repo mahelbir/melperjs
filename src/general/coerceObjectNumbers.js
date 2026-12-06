@@ -1,11 +1,7 @@
-import {NUMBER_PATTERN} from "../helpers/general.js";
+import {NUMBER_PATTERN, coerceObjectLeaves} from "../helpers/general.js";
 
 export function coerceObjectNumbers(object) {
-    for (const key of Object.keys(object)) {
-        const value = object[key];
-        if (typeof value === "string" && NUMBER_PATTERN.test(value)) {
-            object[key] = parseFloat(value);
-        }
-    }
-    return object;
+    return coerceObjectLeaves(object, (value) =>
+        typeof value === "string" && NUMBER_PATTERN.test(value) ? parseFloat(value) : value
+    );
 }

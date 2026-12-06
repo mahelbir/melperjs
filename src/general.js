@@ -36,10 +36,10 @@ export {isPositiveNumber} from "./general/isPositiveNumber.js";
 
 export {coerceObjectNumbers} from "./general/coerceObjectNumbers.js";
 export {coerceObjectIntegers} from "./general/coerceObjectIntegers.js";
+export {coerceObjectStrings} from "./general/coerceObjectStrings.js";
 export {findNodeByKey} from "./general/findNodeByKey.js";
 export {waitForProperty} from "./general/waitForProperty.js";
 export {shuffleObject} from "./general/shuffleObject.js";
-export {stringifyObjectValues} from "./general/stringifyObjectValues.js";
 export {deepFreeze} from "./general/deepFreeze.js";
 export {unwrapDefault} from "./general/unwrapDefault.js";
 
