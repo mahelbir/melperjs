@@ -1,15 +1,12 @@
-import {networkInterfaces} from "os";
+import {isIPv4} from "net";
+import os from "os";
+import {privateIpv4Ranges} from "../helpers/node.js";
 
 export function hostIp() {
-    for (const list of Object.values(networkInterfaces())) {
-        for (const alias of list) {
-            if (alias.family === "IPv4" &&
-                alias.address !== "127.0.0.1" &&
-                !alias.address.startsWith("192.168.") &&
-                !alias.internal) {
-                return alias.address;
-            }
-        }
-    }
-    return "127.0.0.1";
+    const publicAddress = Object.values(os.networkInterfaces()).flat().find((interfaceAddress) =>
+        !interfaceAddress.internal &&
+        isIPv4(interfaceAddress.address) &&
+        !privateIpv4Ranges.check(interfaceAddress.address)
+    );
+    return publicAddress?.address ?? "127.0.0.1";
 }

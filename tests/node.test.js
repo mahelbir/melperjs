@@ -1,4 +1,4 @@
-import {describe, it, after} from "node:test";
+import {describe, it, after, mock} from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import fsp from "node:fs/promises";
@@ -212,6 +212,32 @@ describe("hostIp", () => {
         const ip = hostIp();
         assert.equal(typeof ip, "string");
         assert.match(ip, /^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$/);
+    });
+
+    it("skips internal, IPv6 and private addresses and returns the first public IPv4", (t) => {
+        t.after(() => mock.restoreAll());
+        mock.method(os, "networkInterfaces", () => ({
+            lo: [{address: "127.0.0.1", family: "IPv4", internal: true}],
+            docker0: [{address: "172.17.0.1", family: "IPv4", internal: false}],
+            eth0: [
+                {address: "2001:db8::1", family: "IPv6", internal: false},
+                {address: "10.0.0.5", family: "IPv4", internal: false},
+                {address: "203.0.113.7", family: 4, internal: false}
+            ],
+            tailscale0: [{address: "100.64.0.9", family: "IPv4", internal: false}]
+        }));
+        assert.equal(hostIp(), "203.0.113.7");
+    });
+
+    it("falls back to 127.0.0.1 when only private addresses exist", (t) => {
+        t.after(() => mock.restoreAll());
+        mock.method(os, "networkInterfaces", () => ({
+            eth0: [
+                {address: "192.168.1.20", family: "IPv4", internal: false},
+                {address: "169.254.10.1", family: "IPv4", internal: false}
+            ]
+        }));
+        assert.equal(hostIp(), "127.0.0.1");
     });
 });
 
