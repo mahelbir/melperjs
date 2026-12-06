@@ -1,10 +1,10 @@
 import fs from "fs";
+import {parseJsonFileText, resolveJsonReadError} from "../helpers/node.js";
 
-export function readJsonFileSync(filePath, defaultValue = {}) {
+export function readJsonFileSync(filePath, defaultValue = undefined) {
     try {
-        const fileText = fs.readFileSync(filePath, "utf8");
-        return JSON.parse(fileText);
-    } catch {
-        return defaultValue;
+        return parseJsonFileText(fs.readFileSync(filePath, "utf8"));
+    } catch (error) {
+        return resolveJsonReadError(error, defaultValue);
     }
 }

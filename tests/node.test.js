@@ -373,6 +373,30 @@ describe("readJsonFile / writeJsonFile (async)", () => {
         const data = await readJsonFile(tmpPath("missing") + ".json", {fallback: true});
         assert.deepEqual(data, {fallback: true});
     });
+
+    it("readJsonFile strips a leading BOM", async () => {
+        const file = tmpPath("bom") + ".json";
+        await fsp.mkdir(path.dirname(file), {recursive: true});
+        await fsp.writeFile(file, "﻿{\"a\":1}");
+        assert.deepEqual(await readJsonFile(file), {a: 1});
+    });
+
+    it("readJsonFile returns defaultValue on failure and rejects when it is omitted", async () => {
+        const file = tmpPath("malformed") + ".json";
+        await fsp.mkdir(path.dirname(file), {recursive: true});
+        await fsp.writeFile(file, "{broken");
+        assert.deepEqual(await readJsonFile(file, {fallback: true}), {fallback: true});
+        assert.equal(await readJsonFile(file, null), null);
+        assert.equal(await readJsonFile(file, false), false);
+        await assert.rejects(readJsonFile(file), SyntaxError);
+        await assert.rejects(readJsonFile(tmpPath("missing") + ".json"), {code: "ENOENT"});
+    });
+
+    it("writeJsonFile indents with the space option", async () => {
+        const file = tmpPath("space") + ".json";
+        await writeJsonFile(file, {a: 1}, {space: 2});
+        assert.equal(await fsp.readFile(file, "utf8"), "{\n  \"a\": 1\n}");
+    });
 });
 
 
@@ -385,6 +409,17 @@ describe("readJsonFileSync / writeJsonFileSync", () => {
 
     it("returns the default value when the file is missing", () => {
         assert.deepEqual(readJsonFileSync(tmpPath("missing-sync") + ".json", []), []);
+    });
+
+    it("strips a BOM, throws without defaultValue and indents with space", () => {
+        const file = tmpPath("sync-options") + ".json";
+        writeJsonFileSync(file, {x: "y"}, {space: "\t"});
+        assert.equal(fs.readFileSync(file, "utf8"), "{\n\t\"x\": \"y\"\n}");
+        fs.writeFileSync(file, "﻿[1]");
+        assert.deepEqual(readJsonFileSync(file), [1]);
+        fs.writeFileSync(file, "{broken");
+        assert.throws(() => readJsonFileSync(file), SyntaxError);
+        assert.equal(readJsonFileSync(file, null), null);
     });
 });
 

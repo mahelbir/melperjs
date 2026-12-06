@@ -1,10 +1,10 @@
 import {promises as fsp} from "fs";
+import {parseJsonFileText, resolveJsonReadError} from "../helpers/node.js";
 
-export async function readJsonFile(filePath, defaultValue = {}) {
+export async function readJsonFile(filePath, defaultValue = undefined) {
     try {
-        const fileText = await fsp.readFile(filePath, "utf8");
-        return JSON.parse(fileText);
-    } catch {
-        return defaultValue;
+        return parseJsonFileText(await fsp.readFile(filePath, "utf8"));
+    } catch (error) {
+        return resolveJsonReadError(error, defaultValue);
     }
 }

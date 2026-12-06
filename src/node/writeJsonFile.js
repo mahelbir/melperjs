@@ -1,6 +1,7 @@
 import {promises as fsp} from "fs";
 
-export function writeJsonFile(filePath, fileContent) {
-    const fileText = JSON.stringify(fileContent);
+// Not atomic
+export function writeJsonFile(filePath, fileContent, {space} = {}) {
+    const fileText = JSON.stringify(fileContent, null, space);
     return fsp.writeFile(filePath, fileText, "utf8");
 }

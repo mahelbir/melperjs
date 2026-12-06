@@ -30,3 +30,12 @@ export function bcryptInput(plainText, key, preHash) {
     const input = plainText + key;
     return preHash ? digest("sha256", input) : input;
 }
+
+export function parseJsonFileText(fileText) {
+    return JSON.parse(fileText.replace(/^﻿/, ""));
+}
+
+export function resolveJsonReadError(error, defaultValue) {
+    if (defaultValue === undefined) throw error;
+    return defaultValue;
+}
