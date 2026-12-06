@@ -616,7 +616,18 @@ describe("castString", () => {
         const circular = {};
         circular.self = circular;
         assert.equal(castString(circular), "{}");
-        assert.equal(castString({a: 1n}), "{}");
+    });
+
+    it("unquotes objects whose JSON form is a string, such as Date and URL", () => {
+        assert.equal(castString(new Date(0)), "1970-01-01T00:00:00.000Z");
+        assert.equal(castString(new URL("https://example.com/a")), "https://example.com/a");
+        assert.equal(castString(new Date(NaN)), "");
+    });
+
+    it("keeps the contents of Map, Set and BigInt values", () => {
+        assert.equal(castString(new Map([["a", 1]])), '{"a":1}');
+        assert.equal(castString(new Set([1, 2])), "[1,2]");
+        assert.equal(castString({a: 1n, nested: new Map([["b", new Set(["c"])]])}), '{"a":"1","nested":{"b":["c"]}}');
     });
 });
 

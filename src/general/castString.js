@@ -1,9 +1,13 @@
+import {convertToJsonValue} from "../helpers/general.js";
+
 export function castString(value) {
     if (value == null) return "";
     if (typeof value === "string") return value;
     if (typeof value === "object") {
         try {
-            return JSON.stringify(value);
+            const jsonText = JSON.stringify(value, convertToJsonValue);
+            if (jsonText === undefined || jsonText === "null") return "";
+            return jsonText.startsWith("\"") ? JSON.parse(jsonText) : jsonText;
         } catch {
             return "{}";
         }

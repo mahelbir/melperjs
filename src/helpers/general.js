@@ -15,6 +15,13 @@ export const MUTATOR_METHODS = {
     Date: Object.getOwnPropertyNames(Date.prototype).filter(key => key.startsWith("set"))
 };
 
+export function convertToJsonValue(key, value) {
+    if (value instanceof Map) return Object.fromEntries(value);
+    if (value instanceof Set) return Array.from(value);
+    if (typeof value === "bigint") return value.toString();
+    return value;
+}
+
 export function coerceObjectLeaves(object, coerceLeaf, visitedObjects = new WeakSet()) {
     if (visitedObjects.has(object)) return object;
     visitedObjects.add(object);
