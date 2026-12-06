@@ -209,7 +209,7 @@ describe("executeCommand", () => {
 
     it("still rejects when the command is killed and throwOnNonZeroExitCode is false", async () => {
         await assert.rejects(
-            executeCommand("node -e \"process.kill(process.pid, 'SIGTERM')\"", {throwOnNonZeroExitCode: false}),
+            executeCommand("kill -TERM $$", {throwOnNonZeroExitCode: false}),
             (error) => {
                 assert.equal(error.result.exitCode, null);
                 return true;
