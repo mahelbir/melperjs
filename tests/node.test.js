@@ -217,8 +217,8 @@ describe("hostIp", () => {
 
 
 describe("gitVersion", () => {
-    it("returns either a YYMMDD.HHMM string or the '1.0' fallback", () => {
-        const v = gitVersion();
+    it("returns either a YYMMDD.HHMM string or the '1.0' fallback", async () => {
+        const v = await gitVersion();
         assert.equal(typeof v, "string");
         assert.ok(v === "1.0" || /^\d{6}\.\d{4}$/.test(v), `unexpected version: ${v}`);
     });
@@ -226,9 +226,9 @@ describe("gitVersion", () => {
 
 
 describe("createNumberedDirs", () => {
-    it("creates the parent directory and numbered subdirectories", () => {
+    it("creates the parent directory and numbered subdirectories", async () => {
         const dir = tmpPath("numdir");
-        createNumberedDirs(dir, 0, 4);
+        await createNumberedDirs(dir, 0, 4);
         assert.ok(fs.existsSync(dir));
         for (let i = 0; i <= 4; i++) {
             assert.ok(fs.existsSync(path.join(dir, i.toString())));
