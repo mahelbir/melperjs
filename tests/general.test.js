@@ -1,13 +1,14 @@
 import {describe, it} from "node:test";
 import assert from "node:assert/strict";
 import {delay} from "es-toolkit/promise";
-import {TimeoutError} from "es-toolkit/error";
+import {AbortError, TimeoutError} from "es-toolkit/error";
 
 import {
     CONSTANTS,
     Exception,
     forever,
     unixTime,
+    sleep,
     promiseTimeout,
     promiseSilent,
     retry,
@@ -148,6 +149,32 @@ describe("unixTime", () => {
         const t = unixTime();
         assert.ok(Number.isInteger(t));
         assert.ok(Math.abs(t - Math.floor(Date.now() / 1000)) <= 1);
+    });
+});
+
+
+describe("sleep", () => {
+    it("waits the given milliseconds, not seconds, and resolves with undefined", async () => {
+        const start = Date.now();
+        assert.equal(await sleep(60), undefined);
+        const elapsedMs = Date.now() - start;
+        assert.ok(elapsedMs >= 50 && elapsedMs < 1000, `waited ${elapsedMs}ms`);
+    });
+
+    it("resolves without waiting for zero, negative and non-numeric delays", async () => {
+        const start = Date.now();
+        await sleep(0);
+        await sleep(-5);
+        await sleep(undefined);
+        assert.ok(Date.now() - start < 100);
+    });
+
+    it("rejects with AbortError when the signal aborts", async () => {
+        const controller = new AbortController();
+        const start = Date.now();
+        setTimeout(() => controller.abort(), 20);
+        await assert.rejects(sleep(5000, {signal: controller.signal}), AbortError);
+        assert.ok(Date.now() - start < 1000);
     });
 });
 

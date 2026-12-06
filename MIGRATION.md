@@ -17,6 +17,10 @@ Optional values moved into a trailing options object for `clearDir`, `randomUuid
 - `titleCase(text, "-")` splits on spaces, not `-`. Use `titleCase(text, {separator: "-"})`.
 - `Exception("x", {status: 404}, "NotFound")` leaves `response` empty and the name `"Exception"`. Use `Exception("x", {response: {status: 404}, name: "NotFound"})`.
 
+Seconds became milliseconds:
+
+- `sleep(2)` waits 2 milliseconds instead of 2 seconds, since `sleep` takes milliseconds from 18.1.0 on. Use `sleep(2000)`.
+
 Swapped argument order:
 
 - `findNodeByKey("id", tree)` returns `null`. Use `findNodeByKey(tree, "id")`.
@@ -41,8 +45,7 @@ Changed outputs:
 
 ### Removed exports
 
-- `sleep(seconds)` → `delay(seconds * 1000)` from `es-toolkit`.
-- `sleepMs(ms)` → `delay(ms)` from `es-toolkit`.
+- `sleepMs(ms)` → `sleep(ms)`, or `delay(ms)` from `es-toolkit` on 18.0.0.
 - `sleepSync(seconds)` → `delaySync(seconds * 1000)` from `melperjs/node`.
 - `sleepMsSync(ms)` → `delaySync(ms)` from `melperjs/node`.
 - `pascalCase` → `pascalCase` from `es-toolkit`.
@@ -67,6 +70,8 @@ Changed outputs:
 
 ### Changed signatures
 
+- `sleep(seconds)` → `sleep(delayMs)`, in milliseconds. 18.0.0 has no `sleep`; it came back in 18.1.0. On 18.0.0, use `delay(seconds * 1000)` from `es-toolkit`.
+  `sleep(2)` → `sleep(2000)`
 - `forever(delayMs, task, onError, onFinally)` → `forever(task, delayMs, {onError, onFinally})`. The old order rejects with `delayMs must be a positive number`.
   `forever(1000, task)` → `forever(task, 1000)`
 - `promiseTimeout(ms, promise)` → `promiseTimeout(promise, timeoutMs)`. The old order rejects with a `RangeError`.
@@ -186,7 +191,8 @@ These functions now return promises. Add `await`.
 
 ### Search your code for
 
-- Removed: `sleep(`, `sleepMs(`, `sleepSync(`, `sleepMsSync(`, `pascalCase(`, `uuidFromSeed(`
+- Seconds became milliseconds: `sleep(`
+- Removed: `sleepMs(`, `sleepSync(`, `sleepMsSync(`, `pascalCase(`, `uuidFromSeed(`
 - Renamed: `time(`, `isValidURL`, `safeString`, `seedHex`, `checkEmpty`, `objectStringify`, `isTransientHttpCode`, `base64Encode`, `base64Decode`, `clearDirectory`
 - Argument order: `forever(`, `promiseTimeout(`, `findNodeByKey(`
 - Positional options: `retry(`, `randomString(`, `secureRandomString(`, `randomUuid(`, `secureRandomUuid(`, `limitString(`, `titleCase(`, `cookiesFromResponse(`, `Exception(`, `clearDir(`

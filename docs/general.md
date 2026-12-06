@@ -34,6 +34,16 @@ Returns the current Unix timestamp in whole seconds.
 
 - **Returns:** Seconds since the epoch.
 
+### sleep(delayMs, {signal} = {})
+
+Re-exports es-toolkit's `delay`.
+
+- **Parameters:**
+  - `delayMs` (Number): Delay in milliseconds; zero, negative and non-numeric values resolve without waiting.
+  - `options.signal` (AbortSignal): Cancels the wait.
+- **Returns:** `Promise<undefined>` that resolves after the delay.
+- **Throws:** es-toolkit's `AbortError` when `signal` is aborted.
+
 ### promiseTimeout(promise, timeoutMs)
 
 Races a promise against a timer with es-toolkit's `withTimeout`. It rejects if the promise doesn't settle in time.
