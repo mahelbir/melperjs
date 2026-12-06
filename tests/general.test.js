@@ -34,6 +34,7 @@ import {
     randomString,
     randomHex,
     randomInteger,
+    randomFloat,
     randomUuid,
     randomWeighted,
     randomElement,
@@ -102,9 +103,13 @@ describe("Exception", () => {
         assert.ok(!(new Error("x") instanceof Exception));
     });
 
-    it("keeps a response object without own keys", () => {
+    it("keeps a response object without own keys and passes cause", () => {
         const response = new Response("body", {status: 503});
-        assert.strictEqual(Exception("x", {response}).response, response);
+        const cause = new Error("root");
+        const error = Exception("x", {response, cause});
+        assert.strictEqual(error.response, response);
+        assert.strictEqual(error.cause, cause);
+        assert.equal(Object.hasOwn(Exception("y"), "cause"), false);
     });
 });
 
@@ -944,6 +949,27 @@ describe("randomInteger", () => {
         assert.throws(() => randomInteger(NaN, 5), TypeError);
         assert.throws(() => randomInteger(0, Infinity), TypeError);
         assert.throws(() => randomInteger(1.5, 4.7), TypeError);
+    });
+});
+
+
+describe("randomFloat", () => {
+    it("returns a fractional number in [min, max) and treats one argument as max", () => {
+        const floatValues = new Set();
+        for (let i = 0; i < 100; i++) {
+            const floatValue = randomFloat(1.5, 2.5);
+            assert.ok(floatValue >= 1.5 && floatValue < 2.5);
+            floatValues.add(floatValue);
+            const singleBoundValue = randomFloat(3);
+            assert.ok(singleBoundValue >= 0 && singleBoundValue < 3);
+        }
+        assert.ok(floatValues.size > 90);
+    });
+
+    it("rejects bounds that are not finite numbers or are not increasing", () => {
+        assert.throws(() => randomFloat("1", 2), TypeError);
+        assert.throws(() => randomFloat(NaN), TypeError);
+        assert.throws(() => randomFloat(2, 2), RangeError);
     });
 });
 

@@ -2,6 +2,7 @@ export {secureRandomBoolean} from "./node/secureRandomBoolean.js";
 export {secureRandomString} from "./node/secureRandomString.js";
 export {secureRandomHex} from "./node/secureRandomHex.js";
 export {secureRandomInteger} from "./node/secureRandomInteger.js";
+export {secureRandomFloat} from "./node/secureRandomFloat.js";
 export {secureRandomUuid} from "./node/secureRandomUuid.js";
 export {secureRandomWeighted} from "./node/secureRandomWeighted.js";
 export {secureRandomElement} from "./node/secureRandomElement.js";

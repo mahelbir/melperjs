@@ -12,6 +12,7 @@ import {
     secureRandomString,
     secureRandomHex,
     secureRandomInteger,
+    secureRandomFloat,
     secureRandomUuid,
     secureRandomWeighted,
     secureRandomElement,
@@ -97,6 +98,27 @@ describe("secureRandomHex / secureRandomInteger", () => {
             assert.ok(Number.isInteger(n));
             assert.ok(n >= 10 && n < 20);
         }
+    });
+});
+
+
+describe("secureRandomFloat", () => {
+    it("returns a fractional number in [min, max) and treats one argument as max", () => {
+        const floatValues = new Set();
+        for (let i = 0; i < 100; i++) {
+            const floatValue = secureRandomFloat(1.5, 2.5);
+            assert.ok(floatValue >= 1.5 && floatValue < 2.5);
+            floatValues.add(floatValue);
+            const singleBoundValue = secureRandomFloat(3);
+            assert.ok(singleBoundValue >= 0 && singleBoundValue < 3);
+        }
+        assert.ok(floatValues.size > 90);
+    });
+
+    it("rejects bounds that are not finite numbers or are not increasing", () => {
+        assert.throws(() => secureRandomFloat("1", 2), TypeError);
+        assert.throws(() => secureRandomFloat(0, Infinity), TypeError);
+        assert.throws(() => secureRandomFloat(2, 2), RangeError);
     });
 });
 

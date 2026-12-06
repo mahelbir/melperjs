@@ -1,5 +1,5 @@
-export function Exception(message, {response = {}, name = null} = {}) {
-    const error = Reflect.construct(Error, [message], Exception);
+export function Exception(message, {response = {}, name = null, cause = undefined} = {}) {
+    const error = Reflect.construct(Error, cause === undefined ? [message] : [message, {cause}], Exception);
     error.name = name || "Exception";
     error.response = response ?? {};
     return error;

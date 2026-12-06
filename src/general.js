@@ -21,6 +21,7 @@ export {randomBoolean} from "./general/randomBoolean.js";
 export {randomString} from "./general/randomString.js";
 export {randomHex} from "./general/randomHex.js";
 export {randomInteger} from "./general/randomInteger.js";
+export {randomFloat} from "./general/randomFloat.js";
 export {randomUuid} from "./general/randomUuid.js";
 export {randomWeighted} from "./general/randomWeighted.js";
 export {randomElement} from "./general/randomElement.js";
