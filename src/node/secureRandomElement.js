@@ -1,9 +1,9 @@
 import {isBlank} from "../general/isBlank.js";
 import {secureRandomInteger} from "./secureRandomInteger.js";
 
-export function secureRandomElement(object) {
-    if (isBlank(object)) return undefined;
-    const values = Array.isArray(object) ? object : Object.values(object);
-    if (values.length === 0) return undefined;
-    return values[secureRandomInteger(0, values.length)];
+export function secureRandomElement(collection) {
+    if (isBlank(collection)) return undefined;
+    const collectionValues = Array.isArray(collection) ? collection : Object.values(collection);
+    if (collectionValues.length === 0) return undefined;
+    return collectionValues[secureRandomInteger(0, collectionValues.length)];
 }

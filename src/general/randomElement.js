@@ -1,8 +1,8 @@
 import {isBlank} from "./isBlank.js";
 
-export function randomElement(object) {
-    if (isBlank(object)) return undefined;
-    const values = Array.isArray(object) ? object : Object.values(object);
-    if (values.length === 0) return undefined;
-    return values[Math.floor(Math.random() * values.length)];
+export function randomElement(collection) {
+    if (isBlank(collection)) return undefined;
+    const collectionValues = Array.isArray(collection) ? collection : Object.values(collection);
+    if (collectionValues.length === 0) return undefined;
+    return collectionValues[Math.floor(Math.random() * collectionValues.length)];
 }

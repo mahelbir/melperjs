@@ -1,16 +1,16 @@
 import {isBlank} from "./isBlank.js";
 
-export function randomWeighted(object) {
-    if (isBlank(object)) return undefined;
-    const elements = Object.keys(object);
-    const weights = Object.values(object);
-    const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
+export function randomWeighted(weights) {
+    if (isBlank(weights)) return undefined;
+    const weightedKeys = Object.keys(weights);
+    const weightValues = Object.values(weights);
+    const totalWeight = weightValues.reduce((sum, weight) => sum + weight, 0);
     const randomWeight = Math.random() * totalWeight;
     let weightSum = 0;
-    for (let i = 0; i < elements.length; i++) {
-        weightSum += weights[i];
+    for (let i = 0; i < weightedKeys.length; i++) {
+        weightSum += weightValues[i];
         if (randomWeight < weightSum) {
-            return elements[i];
+            return weightedKeys[i];
         }
     }
 }
