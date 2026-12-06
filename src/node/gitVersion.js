@@ -1,6 +1,6 @@
 import {execFileAsync} from "../helpers/node.js";
 
-export async function gitVersion({timeZone = "UTC"} = {}) {
+export async function gitVersion({timeZone = "UTC", fallbackVersion} = {}) {
     const commitDateFormat = new Intl.DateTimeFormat("en-US", {
         timeZone,
         year: "2-digit",
@@ -13,12 +13,13 @@ export async function gitVersion({timeZone = "UTC"} = {}) {
     try {
         const {stdout} = await execFileAsync("git", ["show", "-s", "--format=%ct", "HEAD"], {encoding: "utf8"});
         const timestamp = parseInt(stdout.trim(), 10);
-        if (isNaN(timestamp)) return "1.0";
+        if (isNaN(timestamp)) throw new Error(`Unexpected git commit timestamp: ${stdout.trim()}`);
         const commitDateParts = Object.fromEntries(
             commitDateFormat.formatToParts(new Date(timestamp * 1000)).map(({type, value}) => [type, value])
         );
         return `${commitDateParts.year}${commitDateParts.month}${commitDateParts.day}.${commitDateParts.hour}${commitDateParts.minute}`;
-    } catch {
-        return "1.0";
+    } catch (error) {
+        if (fallbackVersion === undefined) throw error;
+        return fallbackVersion;
     }
 }

@@ -218,17 +218,25 @@ describe("hostIp", () => {
 
 
 describe("gitVersion", () => {
-    it("returns either a YYMMDD.HHMM string or the '1.0' fallback", async () => {
-        const v = await gitVersion();
-        assert.equal(typeof v, "string");
-        assert.ok(v === "1.0" || /^\d{6}\.\d{4}$/.test(v), `unexpected version: ${v}`);
+    it("returns a YYMMDD.HHMM string inside a git repository", async () => {
+        assert.match(await gitVersion(), /^\d{6}\.\d{4}$/);
     });
 
     it("shifts the version to the given timeZone", async () => {
         const utcVersion = await gitVersion();
         const shiftedVersion = await gitVersion({timeZone: "Etc/GMT-12"});
-        assert.ok(shiftedVersion === "1.0" || /^\d{6}\.\d{4}$/.test(shiftedVersion), `unexpected version: ${shiftedVersion}`);
-        if (utcVersion !== "1.0") assert.notEqual(shiftedVersion, utcVersion);
+        assert.match(shiftedVersion, /^\d{6}\.\d{4}$/);
+        assert.notEqual(shiftedVersion, utcVersion);
+    });
+
+    it("returns fallbackVersion outside a git repository and rejects without it", async (t) => {
+        const outsideDir = tmpPath("no-git");
+        await fsp.mkdir(outsideDir, {recursive: true});
+        const originalDir = process.cwd();
+        process.chdir(outsideDir);
+        t.after(() => process.chdir(originalDir));
+        assert.equal(await gitVersion({fallbackVersion: "1.0"}), "1.0");
+        await assert.rejects(gitVersion());
     });
 
     it("rejects an invalid timeZone", async () => {
