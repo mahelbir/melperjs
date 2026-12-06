@@ -14,7 +14,6 @@ import {
     secureRandomUuid,
     secureRandomWeighted,
     secureRandomElement,
-    uuidFromSeed,
     executeCommand,
     hostIp,
     gitVersion,
@@ -140,30 +139,6 @@ describe("secureRandomWeighted / secureRandomElement", () => {
         assert.equal(secureRandomElement({}), undefined);
         assert.equal(secureRandomElement(null), undefined);
         assert.equal(secureRandomElement(undefined), undefined);
-    });
-});
-
-
-describe("uuidFromSeed", () => {
-    it("produces the same UUID for the same seed", () => {
-        const a = uuidFromSeed("seed-1");
-        const b = uuidFromSeed("seed-1");
-        assert.equal(a, b);
-    });
-
-    it("produces different UUIDs for different seeds", () => {
-        assert.notEqual(uuidFromSeed("a"), uuidFromSeed("b"));
-    });
-
-    it("returns a UUID-shaped string with RFC 4122 v3 version and variant bits", () => {
-        const id = uuidFromSeed("anything");
-        assert.match(id, /^[0-9a-f]{8}-[0-9a-f]{4}-3[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
-    });
-
-    it("strips dashes when useDashes=false", () => {
-        const id = uuidFromSeed("anything", false);
-        assert.equal(id.length, 32);
-        assert.match(id, /^[0-9a-f]{32}$/);
     });
 });
 

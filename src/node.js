@@ -6,8 +6,6 @@ export {secureRandomUuid} from "./node/secureRandomUuid.js";
 export {secureRandomWeighted} from "./node/secureRandomWeighted.js";
 export {secureRandomElement} from "./node/secureRandomElement.js";
 
-export {uuidFromSeed} from "./node/uuidFromSeed.js";
-
 export {hash} from "./node/hash.js";
 export {md5} from "./node/md5.js";
 export {sha256} from "./node/sha256.js";
