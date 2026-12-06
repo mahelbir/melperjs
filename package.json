@@ -35,7 +35,8 @@
   },
   "files": [
     "dist/**/*",
-    "docs/**/*"
+    "docs/**/*",
+    "MIGRATION.md"
   ],
   "scripts": {
     "build": "tsdown",
