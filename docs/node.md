@@ -1,13 +1,10 @@
 # Node.js Functions
 
-Node-only utilities exported from `melperjs/node`. These rely on Node modules (`crypto`, `fs`, `child_process`, `os`)
-and will not run in a browser.
+Node-only utilities exported from `melperjs/node`. They rely on Node modules (`crypto`, `fs`, `child_process`, `os`) and do not run in a browser.
 
 ## Cryptographic Random (CSPRNG)
 
-All `secureRandom*` helpers use Node's `crypto` module (`crypto.randomInt`, `crypto.randomBytes`, `crypto.randomUUID`).
-Use these for session tokens, API keys, nonces, and anything security-sensitive. For non-secure / faster equivalents,
-see the `random*` family in [General Functions](general.md).
+All `secureRandom*` helpers use Node's `crypto` module (`crypto.randomInt`, `crypto.randomBytes`, `crypto.randomUUID`). Use them for session tokens, API keys, nonces and anything security-sensitive; the `random*` family in [General Functions](general.md) is the faster, non-secure counterpart.
 
 ### secureRandomBoolean()
 
@@ -15,15 +12,16 @@ Returns a cryptographically random `true` or `false` with uniform probability.
 
 - **Returns:** `Boolean`.
 
-### secureRandomString(length, useNumbers = true, useUppercase = false)
+### secureRandomString(length, {numbers = true, uppercase = false} = {})
 
-Generates a cryptographically random string from a configurable character set.
+Generates a cryptographically random string of lowercase letters, plus the character sets the options add.
 
 - **Parameters:**
     - `length` (Number): Output length.
-    - `useNumbers` (Boolean): Include digits `0-9`.
-    - `useUppercase` (Boolean): Include uppercase letters.
+    - `options.numbers` (Boolean): Include digits `0-9`. Default `true`.
+    - `options.uppercase` (Boolean): Include uppercase letters. Default `false`.
 - **Returns:** Random string.
+- **Throws:** `RangeError` when `length` is not a non-negative safe integer.
 
 ### secureRandomHex(length)
 
@@ -32,107 +30,113 @@ Generates a cryptographically random hexadecimal string.
 - **Parameters:**
     - `length` (Number): Output length.
 - **Returns:** Hex string of the requested length.
+- **Throws:** `RangeError` when `length` is not a non-negative safe integer.
 
 ### secureRandomInteger(min, max)
 
-Returns a cryptographically random integer in `[min, max)`. If called with a single argument it is treated as `max` with `min = 0` (e.g., `secureRandomInteger(10)` returns `0..9`).
+Returns a cryptographically random integer in `[min, max)`.
 
 - **Parameters:**
     - `min` (Number): Inclusive lower bound, or `max` when called with one argument.
     - `max` (Number): Exclusive upper bound.
 - **Returns:** Integer in `[min, max)`.
-- **Throws:** When inputs are not numbers, or when `max <= min`.
+- **Throws:** `TypeError` when a bound is not a safe integer, and `RangeError` when `max <= min` or the range is `2^48` or wider.
 
-### secureRandomUuid(useDashes = true)
+### secureRandomFloat(min, max)
 
-Generates a cryptographically random UUID v4 string. Suitable for security tokens.
+Returns a cryptographically random floating-point number in `[min, max)`.
 
 - **Parameters:**
-    - `useDashes` (Boolean): When `false`, dashes are stripped.
+    - `min` (Number): Inclusive lower bound, or `max` when called with one argument.
+    - `max` (Number): Exclusive upper bound.
+- **Returns:** Number in `[min, max)`.
+- **Throws:** `TypeError` when a bound is not a finite number, and `RangeError` when `max <= min`.
+
+### secureRandomUuid({useDashes = true} = {})
+
+Generates a cryptographically random UUID v4 string.
+
+- **Parameters:**
+    - `options.useDashes` (Boolean): When `false`, dashes are stripped.
 - **Returns:** UUID string.
 
-### secureRandomWeighted(object)
+### secureRandomWeighted(weights)
 
-Picks a cryptographically random key from `object` with probability proportional to its weight. Returns `undefined` for empty or nullish input.
-
-- **Parameters:**
-    - `object` (Object): Map of key → positive integer weight.
-- **Returns:** Selected key, or `undefined`.
-
-### secureRandomElement(object)
-
-Picks a cryptographically random value from an array or from an object's own enumerable values. Returns `undefined` for empty or nullish input.
+Picks a cryptographically random key from `weights` with probability proportional to its weight.
 
 - **Parameters:**
-    - `object` (Array|Object): Source collection.
-- **Returns:** A random value, or `undefined`.
+    - `weights` (Object): Map of key → non-negative weight; fractions such as `0.3` work.
+- **Returns:** Selected key, or `undefined` for empty or nullish input.
+- **Throws:** `RangeError` when the total of the weights is not a positive finite number.
 
-## Deterministic Random (seeded)
+### secureRandomElement(collection)
 
-### uuidFromSeed(seed, useDashes = true)
-
-Builds a deterministic UUID by MD5-hashing the seed and setting RFC 4122 v3 version/variant bits. Same seed always
-yields the same UUID. Use for stable identifiers derived from input data; do not use for unpredictability.
+Picks a cryptographically random value from an array or from an object's own enumerable values.
 
 - **Parameters:**
-    - `seed` (String|Buffer): Seed value hashed with MD5.
-    - `useDashes` (Boolean): When `false`, dashes are stripped.
-- **Returns:** UUID string.
+    - `collection` (Array|Object): Source collection.
+- **Returns:** A random value, or `undefined` for empty or nullish input.
 
 ## Hashing
 
-### hash(algorithm, data)
+### hash(algorithm, hashInput, length)
 
 Computes a hex digest using any algorithm supported by Node's `crypto.createHash`.
 
 - **Parameters:**
     - `algorithm` (String): e.g., `"sha1"`, `"sha256"`, `"md5"`.
-    - `data` (String|Buffer): Input data.
-- **Returns:** Hex digest.
+    - `hashInput` (String|Buffer): Input to hash.
+    - `length` (Number): Leading hex characters to keep. `null` or omitted keeps the full digest.
+- **Returns:** Hex digest, cut to `length` characters when given.
+- **Throws:** `RangeError` when `length` is given but is not a positive integer.
 
-### md5(data)
+### md5(hashInput, length)
 
-Shortcut for `hash("md5", data)`.
+Shortcut for `hash("md5", hashInput, length)`.
 
-- **Returns:** 32-char hex MD5 digest.
+- **Returns:** 32-char hex MD5 digest, or its first `length` characters.
 
-### sha256(data)
+### sha256(hashInput, length)
 
-Shortcut for `hash("sha256", data)`.
+Shortcut for `hash("sha256", hashInput, length)`.
 
-- **Returns:** 64-char hex SHA-256 digest.
+- **Returns:** 64-char hex SHA-256 digest, or its first `length` characters.
 
 ## Encoding
 
-### base64Encode(data)
+### encodeBase64(rawInput, {urlSafe = false} = {})
 
-Encodes input to Base64. Strings are treated as UTF-8; pass a `Buffer` for binary data.
+Encodes input to Base64.
 
 - **Parameters:**
-    - `data` (String|Buffer): Input data.
+    - `rawInput` (String|Buffer): Input to encode; a string is read as UTF-8.
+    - `options.urlSafe` (Boolean): Use the URL-safe alphabet (`-` and `_`) without `=` padding. Default `false`.
 - **Returns:** Base64 string.
 
-### base64Decode(data, encoding = 'utf8')
+### decodeBase64(base64Input, encoding = "utf8", {throwOnError = true} = {})
 
 Decodes Base64 input to a string using the given output encoding.
 
 - **Parameters:**
-    - `data` (String): Base64 string.
-    - `encoding` (String): Buffer encoding for the result (`'utf8'`, `'hex'`, etc.).
+    - `base64Input` (String): Base64 string in either the standard or the URL-safe alphabet, not both at once; padding is optional and ASCII whitespace is ignored.
+    - `encoding` (String): Buffer encoding for the result (`"utf8"`, `"hex"`, etc.).
+    - `options.throwOnError` (Boolean): When `false`, invalid input is decoded leniently instead of throwing. Default `true`.
 - **Returns:** Decoded string.
+- **Throws:** `SyntaxError` when `base64Input` is not valid Base64 and `throwOnError` is `true`.
 
 ## Bcrypt (Passwords)
 
 ### bcryptHash(plainText, {key = "", preHash = true, strength = 12} = {})
 
-Hashes plaintext with bcrypt. An optional pre-hash `key` (application-wide secret, sometimes called "pepper") is appended to the plaintext before hashing. `strength` controls the bcrypt cost factor. When `preHash` is `true` (default), the input is SHA-256-hashed first so that very long passwords (bcrypt silently truncates at 72 bytes) are handled safely and uniquely.
+Hashes `plainText` with bcrypt after appending the optional secret `key`.
 
 - **Parameters:**
     - `plainText` (String): Password or other secret to hash.
     - `options.key` (String): Extra secret appended before hashing. Default `""`.
-    - `options.preHash` (Boolean): Pre-hash with SHA-256 before bcrypt. Default `true`. Disable only for back-compat with hashes generated without it.
-  - `options.strength` (Number): bcrypt cost (rounds). Default `12`.
-- **Returns:** Bcrypt hash string.
+    - `options.preHash` (Boolean): Hash the input with SHA-256 before bcrypt, so inputs over bcrypt's 72-byte limit stay distinct. Default `true`.
+    - `options.strength` (Number): bcrypt cost (rounds). Default `12`.
+- **Returns:** `Promise<String>` resolving to the bcrypt hash.
+- **Throws:** `TypeError` when `plainText` or `key` is not a string, and `RangeError` when `plainText` plus `key` exceed 72 bytes with `preHash` off.
 
 ### bcryptVerify(plainText, hash, {key = "", preHash = true, dummy = false} = {})
 
@@ -140,109 +144,112 @@ Verifies that `plainText` (with the same `key`) matches a previously generated b
 
 - **Parameters:**
     - `plainText` (String): Plaintext to verify.
-    - `hash` (String): Bcrypt hash from `bcryptHash`. Nullish or empty input throws unless `dummy` is set.
+    - `hash` (String): Bcrypt hash from `bcryptHash`. Nullish input rejects unless `dummy` is set.
     - `options.key` (String): Same `key` used during hashing.
     - `options.preHash` (Boolean): Must match the `preHash` used for `bcryptHash`. Default `true`.
-    - `options.dummy` (Boolean|Number): Burns one throwaway bcrypt hash and returns `false` when `hash` is missing, so the call costs the same as a real check. `true` uses the default `strength`, a number uses that cost factor — match whatever your stored hashes use. Default `false`.
-- **Returns:** `Boolean` indicating match.
+    - `options.dummy` (Boolean|Number): Burns one throwaway bcrypt hash and returns `false` when `hash` is missing, so the call costs the same as a real check. `true` uses the default `strength`, a number uses that cost factor. Default `false`.
+- **Returns:** `Promise<Boolean>` resolving to whether it matches.
+- **Throws:** `TypeError` when `plainText` or `key` is not a string; input over 72 bytes does not throw.
 
 ## File I/O (JSON)
 
-### readJsonFile(filePath, defaultValue = {})
+### readJsonFile(filePath, defaultValue)
 
-Asynchronously reads a JSON file and parses it. Returns `defaultValue` on any failure (missing file, malformed JSON,
-permission error).
+Asynchronously reads a JSON file and parses it.
 
 - **Parameters:**
-    - `filePath` (String): Path to JSON file.
-    - `defaultValue` (Any): Fallback when read or parse fails.
-- **Returns:** `Promise` resolving to parsed JSON or `defaultValue`.
+    - `filePath` (String): Path to JSON file; a leading UTF-8 BOM is ignored.
+    - `defaultValue` (Any): Returned when the file is missing, malformed or unreadable; `null` and `false` count as given. Default: none.
+- **Returns:** `Promise` resolving to parsed JSON, or `defaultValue` when reading fails and one is given.
+- **Throws:** The read or parse error when no `defaultValue` is given.
 
-### readJsonFileSync(filePath, defaultValue = {})
+### readJsonFileSync(filePath, defaultValue)
 
 Synchronous version of `readJsonFile`.
 
 - **Parameters:**
-    - `filePath` (String): Path to JSON file.
-    - `defaultValue` (Any): Fallback when read or parse fails.
-- **Returns:** Parsed JSON or `defaultValue`.
+    - `filePath` (String): Path to JSON file; a leading UTF-8 BOM is ignored.
+    - `defaultValue` (Any): Returned when the file is missing, malformed or unreadable; `null` and `false` count as given. Default: none.
+- **Returns:** Parsed JSON, or `defaultValue` when reading fails and one is given.
+- **Throws:** The read or parse error when no `defaultValue` is given.
 
-### writeJsonFile(filePath, data)
+### writeJsonFile(filePath, jsonValue, {space} = {})
 
-Asynchronously writes `data` as JSON. Errors propagate to the caller.
+Asynchronously writes `jsonValue` as JSON.
 
 - **Parameters:**
     - `filePath` (String): Destination path.
-    - `data` (Any): JSON-serializable value.
+    - `jsonValue` (Any): JSON-serializable value.
+    - `options.space` (Number|String): Indentation passed to `JSON.stringify`. Default: none, one line.
 - **Returns:** `Promise` that resolves once the file is written.
+- **Throws:** Rejects with the write error, or with a `TypeError` when `jsonValue` cannot be serialized to JSON.
 
-### writeJsonFileSync(filePath, data)
+### writeJsonFileSync(filePath, jsonValue, {space} = {})
 
 Synchronous version of `writeJsonFile`.
 
 - **Parameters:**
     - `filePath` (String): Destination path.
-    - `data` (Any): JSON-serializable value.
+    - `jsonValue` (Any): JSON-serializable value.
+    - `options.space` (Number|String): Indentation passed to `JSON.stringify`. Default: none, one line.
+- **Throws:** The same errors as `writeJsonFile`, thrown instead of rejected.
 
 ## File System
 
-### createNumberedDirs(mainDirectory, start = 0, end = 9)
+### createNumberedDirs(parentDir, start = 0, end = 9)
 
-Creates `mainDirectory` (recursive) and a numbered subdirectory for each integer in `[start, end]` (inclusive). Existing
-directories are kept.
+Creates `parentDir` (recursive) and a numbered subdirectory for each integer in `[start, end]` (inclusive). Existing directories are kept.
 
 - **Parameters:**
-    - `mainDirectory` (String): Parent directory path.
+    - `parentDir` (String): Parent directory path.
     - `start` (Number): First subdirectory index. Default `0`.
     - `end` (Number): Last subdirectory index. Default `9`.
+- **Returns:** `Promise<void>`.
+- **Throws:** `TypeError` when `start` or `end` is not a safe integer, and `RangeError` when `start > end`; nothing is created in either case.
 
-### clearDirectory(directoryPath, keepDir = true)
+### clearDir(dirPath, {keepDir = true} = {})
 
-Recursively removes all files and subdirectories under `directoryPath`. When `keepDir` is `true` (default), the root
-directory itself is preserved (created if missing); when `false`, the root is removed too.
+Removes everything inside `dirPath` and leaves the directory itself in place.
 
 - **Parameters:**
-    - `directoryPath` (String): Directory to clear.
-    - `keepDir` (Boolean): Whether to keep (or recreate) the root directory.
+    - `dirPath` (String): Directory to clear; a symlink to a directory stays a symlink and its target is emptied.
+    - `options.keepDir` (Boolean): Keep the root directory, creating it if missing; `false` removes it too. Default `true`.
 - **Returns:** `Promise<void>`.
+- **Throws:** `ENOTDIR` when `dirPath` is a file and `keepDir` is `true`.
 
 ## Process & Network
 
-### executeCommand(command)
+### executeCommand(command, {throwOnNonZeroExitCode = true} = {})
 
-Runs a shell command (promisified `child_process.exec`) and returns the trimmed stdout. Rejects only on a non-zero exit
-code; output on stderr alone does not reject.
+Runs a shell command (promisified `child_process.exec`) and returns its process result.
 
 - **Parameters:**
     - `command` (String): Shell command line.
-- **Returns:** `Promise<String>` with the command's stdout.
-- **Throws:** When the command exits with a non-zero code.
+    - `options.throwOnNonZeroExitCode` (Boolean): When `false`, a non-zero exit resolves with the result instead of rejecting. Default `true`.
+- **Returns:** `Promise<Object>` with `pid`, `exitCode`, and the trimmed `stdout` and `stderr`.
+- **Throws:** When the command exits with a non-zero code and `throwOnNonZeroExitCode` is `true`, or ends without an exit code, such as when it is killed or its output passes 100 MB; the error carries the same result as `error.result`. Output on stderr alone does not reject.
 
 ### hostIp()
 
-Returns the first non-loopback, non-internal IPv4 address found in the host's network interfaces, skipping `127.0.0.1`
-and any address starting with `192.168.`. Falls back to `127.0.0.1` if none qualifies.
+Returns the first public IPv4 address found in the host's network interfaces, skipping internal interfaces and the private, loopback, link-local, carrier-grade NAT, benchmarking and reserved ranges.
 
-- **Returns:** IPv4 address string.
+- **Returns:** IPv4 address string, or `127.0.0.1` when none qualifies.
 
-### gitVersion()
+### gitVersion({timeZone = "UTC", fallbackVersion} = {})
 
-Builds a version string from the UTC timestamp of the latest git commit in the current working directory.
+Builds a version string from the timestamp of the latest git commit in the current working directory.
 
-- **Returns:** `YYMMDD.HHMM` string, or `"1.0"` when git is unavailable or the timestamp cannot be parsed.
+- **Parameters:**
+    - `options.timeZone` (String): IANA time zone the timestamp is shown in, such as `"Europe/Istanbul"`. Default `"UTC"`.
+    - `options.fallbackVersion` (String): Version returned when git is unavailable, the directory is not a repository or it has no commit. Default: none.
+- **Returns:** `Promise<String>` resolving to a `YYMMDD.HHMM` string, or `fallbackVersion` when git fails and one is given.
+- **Throws:** `RangeError` when `timeZone` is not a valid time zone, and the git error when git fails and no `fallbackVersion` is given.
 
 ## Time & Async
 
-### sleepMsSync(milliseconds)
+### delaySync(delayMs)
 
-Blocks the current thread for the given number of milliseconds via `Atomics.wait`. Prefer the async `sleepMs` unless a synchronous pause is required.
-
-- **Parameters:**
-    - `milliseconds` (Number): Delay in ms.
-
-### sleepSync(seconds)
-
-Same as `sleepMsSync` but the delay is given in seconds.
+Blocks the current thread for the given number of milliseconds via `Atomics.wait`.
 
 - **Parameters:**
-    - `seconds` (Number): Delay in seconds.
+    - `delayMs` (Number): Delay in milliseconds; zero, negative and non-numeric values return immediately, and `Infinity` blocks the thread for good.

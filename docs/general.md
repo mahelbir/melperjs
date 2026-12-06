@@ -1,101 +1,86 @@
 # General Functions
 
-Browser-safe utilities exported from `melperjs`. No Node.js APIs are used here — every function runs in the browser and in Node.js without polyfills.
+Browser-safe utilities exported from `melperjs`. They use no Node.js APIs, so every function runs in the browser and in Node.js without polyfills.
 
 ## Constants
 
-`CONSTANTS` bundles a few character sets and integer bounds that other functions in this module rely on. Useful when you need the same alphabets in your own code.
+`CONSTANTS` is a frozen object with the character sets and integer bounds that other functions in this module rely on.
 
-- `CONSTANTS.LOWER_CASE` — lowercase ASCII letters (`a-z`).
-- `CONSTANTS.UPPER_CASE` — uppercase ASCII letters (`A-Z`).
-- `CONSTANTS.HEXADECIMAL` — hex digits (`0-9a-f`).
-- `CONSTANTS.NUMBERS` — decimal digits (`0-9`).
-- `CONSTANTS.INT32_MIN` — `-2147483648`.
-- `CONSTANTS.INT32_MAX` — `2147483647`.
+- `CONSTANTS.LOWER_CASE`: lowercase ASCII letters (`a-z`).
+- `CONSTANTS.UPPER_CASE`: uppercase ASCII letters (`A-Z`).
+- `CONSTANTS.HEXADECIMAL`: hex digits (`0-9a-f`).
+- `CONSTANTS.NUMBERS`: decimal digits (`0-9`).
+- `CONSTANTS.INT32_MIN`: `-2147483648`.
+- `CONSTANTS.INT32_MAX`: `2147483647`.
 
 ## Errors
 
-### Exception(message, response = {}, name = null)
+### Exception(message, {response = {}, name = null, cause} = {})
 
-Builds a standard `Error` with two extra attached fields (`response`, custom `name`) so error handlers can carry HTTP-style context without subclassing. A null/empty `response` is normalized to `{}`.
+Builds an `Error` with an extra `response` field and a custom `name`. It works with or without `new`, and the result passes `instanceof Exception`.
 
 - **Parameters:**
   - `message` (String): Human-readable error message.
-  - `response` (Object): Arbitrary payload attached as `error.response`.
-  - `name` (String|null): Overrides `error.name`. Defaults to `"Exception"`.
-- **Returns:** `Error` with `.response` and `.name` populated.
+  - `options.response` (Any): Payload attached as `error.response` unchanged; `null` and `undefined` become `{}`.
+  - `options.name` (String|null): Overrides `error.name`. Defaults to `"Exception"`.
+  - `options.cause` (Any): Stored as `error.cause`. Omitted means no `cause` property.
+- **Returns:** `Exception` instance, also an `Error`, with `.response` and `.name` populated.
 
 ## Time & Async
 
-### time()
+### unixTime()
 
-Current Unix timestamp in seconds (integer).
+Returns the current Unix timestamp in whole seconds.
 
 - **Returns:** Seconds since the epoch.
 
-### sleepMs(milliseconds)
+### promiseTimeout(promise, timeoutMs)
 
-Promise that resolves after a delay, measured in milliseconds.
-
-- **Parameters:**
-  - `milliseconds` (Number): Delay in ms.
-- **Returns:** `Promise<void>`.
-
-### sleep(seconds)
-
-Same as `sleepMs` but the delay is given in seconds.
+Races a promise against a timer with es-toolkit's `withTimeout`. It rejects if the promise doesn't settle in time.
 
 - **Parameters:**
-  - `seconds` (Number): Delay in seconds.
-- **Returns:** `Promise<void>`.
-
-### promiseTimeout(milliseconds, promise)
-
-Races a promise against a timer. If the promise doesn't settle in time the result rejects; either way the timer is cleared.
-
-- **Parameters:**
-  - `milliseconds` (Number): Maximum wait time before rejecting.
-  - `promise` (Promise): The work to await.
-- **Returns:** Settles with the inner promise's value, or rejects with `Error("Promise timed out after Xms")`.
+  - `promise` (Promise|Any): The work to await; a non-promise value resolves at once.
+  - `timeoutMs` (Number): Maximum wait time in milliseconds before rejecting.
+- **Returns:** `Promise` that settles with the inner promise's value.
+- **Throws:** es-toolkit's `TimeoutError` when the time runs out, and `RangeError` when `timeoutMs` is not a positive number.
 
 ### promiseSilent(promise)
 
 Awaits a promise but swallows both the resolved value and any rejection. Handy for fire-and-forget work where you only care about the side effects.
 
 - **Parameters:**
-  - `promise` (Promise): The promise to consume silently.
+  - `promise` (Promise|Any): The promise to consume silently; a non-promise value, `null` included, resolves at once.
 - **Returns:** `Promise<undefined>` that always resolves.
 
-### forever(delayMs, task, onError = null, onFinally = null)
+### forever(task, delayMs, {onError = null, onFinally = null} = {})
 
-Runs `task` in an infinite loop with a delay between iterations. Errors are routed to `onError`; `onFinally` runs after every iteration regardless of outcome. Any of the three callbacks can return a new positive number to update `delayMs` on the fly (useful for adaptive polling).
-
-Errors thrown from `task` are caught and routed to `onError`; the loop keeps running. Errors thrown from `onError` propagate out and stop the loop — useful for soft shutdown by throwing on a stop signal. Errors thrown from `onFinally` are caught and ignored so that observability/cleanup failures cannot kill the worker.
+Runs `task` in an endless loop and waits `delayMs` between iterations. Any callback can return a positive number to replace `delayMs`.
 
 - **Parameters:**
-  - `delayMs` (Number): Initial delay in milliseconds between iterations. Must be a positive finite number.
-  - `task` (Function): Async function to invoke each iteration. Exceptions are caught and forwarded to `onError`.
-  - `onError` (Function): Called with the caught error when `task` throws. Throwing from here aborts the loop.
-  - `onFinally` (Function): Called after every iteration (success or failure). Errors thrown here are swallowed.
-- **Returns:** Promise that never resolves on its own; it rejects when `delayMs` validation fails or when `onError` throws.
+  - `task` (Function): Async function to invoke each iteration. Exceptions go to `onError`, or are ignored when it is `null`.
+  - `delayMs` (Number): Initial delay in milliseconds between iterations.
+  - `options.onError` (Function): Called with the caught error when `task` throws. Throwing from here runs `onFinally` once and stops the loop at once, without the delay.
+  - `options.onFinally` (Function): Called after every iteration (success or failure). Errors thrown here are swallowed.
+- **Returns:** Promise that never resolves on its own; it rejects when `onError` throws.
 - **Throws:** When `delayMs` is not a positive finite number.
 
-### retry(task, maxAttempts = 1, onError = null, {delayMs = 0, backoffFactor = 1} = {})
+### retry(task, {maxAttempts = 1, onError = null, delayMs = 0, backoffFactor = 1, signal = null} = {})
 
-Calls `task` up to `maxAttempts` times, returning the first successful result. Optionally waits between retries with an exponential backoff (delay grows by `delayMs * backoffFactor^(attempt-1)`).
+Calls `task` up to `maxAttempts` times and returns the first successful result. After each failed attempt it can wait `delayMs * backoffFactor^(attempt-1)` before the next one.
 
 - **Parameters:**
   - `task` (Function): Async function to attempt.
-  - `maxAttempts` (Number): Total attempt count (1 = no retries). Default `1`.
-  - `onError` (Function): Called as `(error, attempt)` after each failed attempt.
+  - `options.maxAttempts` (Number): Total attempt count (1 = no retries): a positive integer or `Infinity`. Default `1`.
+  - `options.onError` (Function): Called as `(error, attempt)` after each failed attempt; the next attempt waits for it.
   - `options.delayMs` (Number): Base delay between retries in ms. `0` disables delay.
   - `options.backoffFactor` (Number): Multiplier applied per attempt. `1` keeps delay constant; `2` doubles each retry.
+  - `options.signal` (AbortSignal): Cancels before the next attempt and during the delay between attempts.
 - **Returns:** The first non-throwing result of `task`.
-- **Throws:** The last error after `maxAttempts` failures.
+- **Throws:** The last error after `maxAttempts` failures, `signal.reason` (an `AbortError` by default) when `signal` is aborted, or `RangeError` for an invalid `maxAttempts`.
 
 ## Strings
 
-### isValidURL(url)
+### isValidUrl(url)
 
 Tests whether the input parses as a valid URL via the `URL` constructor.
 
@@ -105,65 +90,74 @@ Tests whether the input parses as a valid URL via the `URL` constructor.
 
 ### splitTrim(string, separator = null)
 
-Splits a string, trims each piece, and drops empty results. Default separator is `\r?\n` (any newline).
+Splits a string, trims each piece, and drops empty results. Default separator is any newline: `\r\n`, `\r` or `\n`.
 
 - **Parameters:**
-  - `string` (String): Source text.
+  - `string` (String): Source text, converted with `castString`; nullish input gives `[]`.
   - `separator` (String|RegExp|null): Custom delimiter; `null` falls back to newlines.
 - **Returns:** Array of non-empty trimmed strings.
 
-### pascalCase(string)
+### titleCase(string, {separator = " ", locale = undefined} = {})
 
-Converts arbitrary text to `PascalCase` (uses es-toolkit internally).
-
-- **Parameters:**
-  - `string` (String): Input text.
-- **Returns:** PascalCase string.
-
-### titleCase(string, separator = " ")
-
-Capitalizes the first letter of each word delimited by `separator`. Other characters are preserved as-is.
+Capitalizes the first letter of each word delimited by `separator` and leaves the other characters as they are.
 
 - **Parameters:**
-  - `string` (String): Input text.
-  - `separator` (String): Word boundary. Defaults to a single space.
+  - `string` (String): Input text; nullish input becomes `""`.
+  - `options.separator` (String): Word boundary. Defaults to a single space.
+  - `options.locale` (String): BCP 47 tag for locale-aware casing. Omitted means locale-independent casing.
 - **Returns:** Title-cased string.
 
 ### castString(value)
 
-Coerces any value to a string. `null` / `undefined` become `""`; strings are returned as-is; objects and arrays are serialized with `JSON.stringify` (falling back to `"{}"` if serialization throws); all other primitives go through `String()`. Pure — returns a new value, never mutates.
+Converts any value to a string.
 
 - **Parameters:**
   - `value` (Any): Value to convert.
-- **Returns:** `String`.
+- **Returns:** `String`: `""` for `null`, `undefined` or an invalid `Date`; the input itself for a string; `String(value)` for an `Error` or `RegExp`, such as `"TypeError: bad input"`; `JSON.stringify` output for objects and arrays, with `Map` as an object, `Set` as an array and `BigInt` as a string; the bare text for objects whose JSON form is a string, such as an ISO date or a URL; `"{}"` when serialization throws; and `String(value)` for other primitives.
 
-### limitString(string, limit = 35, omission = "...")
+### limitString(string, limit = 35, {omission = "...", position = "end"} = {})
 
-Truncates a string if it exceeds `limit` characters and appends `omission`. Strings shorter than the limit are returned unchanged.
+Truncates a string if it exceeds `limit` characters and puts `omission` where the text was cut.
 
 - **Parameters:**
-  - `string` (String): Input text.
-  - `limit` (Number): Maximum length of the result (including `omission`).
-  - `omission` (String): Suffix used when truncation happens.
-- **Returns:** Possibly truncated string.
+  - `string` (String): Input text; nullish input becomes `""`.
+  - `limit` (Number): Maximum length of the result (including `omission`); a limit below the omission length yields `omission` alone, and a NaN or negative limit counts as `0`.
+  - `options.omission` (String): Marker placed where the text was cut. Default `"..."`.
+  - `options.position` (String): Where to cut: `"start"`, `"middle"` or `"end"`. `"middle"` gives the extra kept character to the start when the split is uneven; any other value acts as `"end"`.
+- **Returns:** Truncated string, or the input unchanged when it fits within `limit`.
 
-### safeString(string)
+### maskString(string, startLength = 0, endLength = 0, {maskLength = 3, maskCharacter = "*", keptRatio = 0.5} = {})
 
-Strips HTML tags via the `xss` library and additionally removes the body of dangerous block tags (`<script>`, `<style>`, `<iframe>`, `<object>`, `<embed>`, `<form>`) so leftover CSS/markup cannot leak as text. CSS attribute sanitization is also disabled (no `<style>` attribute support). Intended for rendering untrusted text safely; not a substitute for a full HTML sanitizer like DOMPurify.
+Replaces a string with a mask and keeps `startLength` characters at the start and `endLength` at the end. It keeps at most `keptRatio` of the string, rounded down.
+
+- **Parameters:**
+  - `string` (String): Input text; nullish input becomes `""`.
+  - `startLength` (Number): Characters to keep at the start, rounded down; a negative or NaN value counts as `0`. Default `0`.
+  - `endLength` (Number): Characters to keep at the end, read like `startLength`. Default `0`. When both ends ask for more than `keptRatio` allows, the allowed length is shared between them in proportion and the extra character goes to the start.
+  - `options.maskLength` (Number|null): Number of mask characters, the same for every input. `null` uses one mask character per hidden character.
+  - `options.maskCharacter` (String): Character the mask is made of.
+  - `options.keptRatio` (Number): Largest share of the string that stays visible, from `0` to `1`; values outside that range are clamped to it. Default `0.5`; `1` can show the whole string.
+- **Returns:** Masked string, or `""` for empty input.
+
+### stripHtml(string)
+
+Strips every HTML tag from untrusted text with the `xss` library. It also removes the content of `<script>`, `<style>`, `<iframe>`, `<object>`, `<embed>` and `<form>` tags.
 
 - **Parameters:**
   - `string` (String): Untrusted text.
-- **Returns:** Sanitized string with no allowed tags.
+- **Returns:** Sanitized string with no tags, or `""` for empty or missing input.
 
 ### shuffleString(string)
 
 Randomly reorders the characters in a string using es-toolkit's `shuffle` (Fisher-Yates).
 
 - **Parameters:**
-  - `string` (String): Source string.
-- **Returns:** Shuffled string of the same length.
+  - `string` (String): Source string, converted with `castString`; an emoji or other astral character moves as one character.
+- **Returns:** Shuffled string of the same length, or `""` for nullish input.
 
 ## Random (non-cryptographic, Math.random)
+
+These helpers are not suitable for security tokens. For tokens, keys and nonces, use the `secureRandom*` functions in [Node.js Functions](node.md).
 
 ### randomBoolean()
 
@@ -171,15 +165,16 @@ Returns a random `true` or `false` with uniform probability.
 
 - **Returns:** `Boolean`.
 
-### randomString(length, useNumbers = true, useUppercase = false)
+### randomString(length, {numbers = true, uppercase = false} = {})
 
-Generates a random string from a configurable character set.
+Generates a random string of lowercase letters, plus the character sets the options add.
 
 - **Parameters:**
   - `length` (Number): Output length.
-  - `useNumbers` (Boolean): Include digits `0-9`.
-  - `useUppercase` (Boolean): Include uppercase letters.
+  - `options.numbers` (Boolean): Include digits `0-9`. Default `true`.
+  - `options.uppercase` (Boolean): Include uppercase letters. Default `false`.
 - **Returns:** Random string.
+- **Throws:** `RangeError` when `length` is not a non-negative safe integer.
 
 ### randomHex(length)
 
@@ -188,59 +183,72 @@ Generates a random hexadecimal string.
 - **Parameters:**
   - `length` (Number): Output length.
 - **Returns:** Hex string of the requested length.
+- **Throws:** `RangeError` when `length` is not a non-negative safe integer.
 
 ### randomInteger(min, max)
 
-Returns a random integer in `[min, max)`. If called with a single argument it is treated as `max` with `min = 0` (e.g., `randomInteger(10)` returns `0..9`).
+Returns a random integer in `[min, max)` with es-toolkit's `randomInt`.
 
 - **Parameters:**
   - `min` (Number): Inclusive lower bound, or `max` when called with one argument.
   - `max` (Number): Exclusive upper bound.
 - **Returns:** Integer in `[min, max)`.
-- **Throws:** When inputs are not numbers, or when `max <= min`.
+- **Throws:** `TypeError` when a bound is not a safe integer, and `RangeError` when `max <= min`.
 
-### randomUuid(useDashes = true)
+### randomFloat(min, max)
 
-Generates a random UUID v4-shaped string. Not suitable for security tokens; use `secureRandomUuid` instead.
+Returns a random floating-point number in `[min, max)` with es-toolkit's `random`.
 
 - **Parameters:**
-  - `useDashes` (Boolean): When `false`, dashes are stripped.
+  - `min` (Number): Inclusive lower bound, or `max` when called with one argument.
+  - `max` (Number): Exclusive upper bound.
+- **Returns:** Number in `[min, max)`.
+- **Throws:** `TypeError` when a bound is not a finite number, and `RangeError` when `max <= min`.
+
+### randomUuid({useDashes = true} = {})
+
+Generates a random UUID v4-shaped string.
+
+- **Parameters:**
+  - `options.useDashes` (Boolean): When `false`, dashes are stripped.
 - **Returns:** UUID string.
 
-### randomWeighted(object)
+### randomWeighted(weights)
 
-Picks a random key from `object` with probability proportional to its weight. Returns `undefined` for empty or nullish input.
-
-- **Parameters:**
-  - `object` (Object): Map of key → positive weight.
-- **Returns:** Selected key, or `undefined`.
-
-### randomElement(object)
-
-Picks a random value from an array or from an object's own enumerable values. Returns `undefined` for empty or nullish input.
+Picks a random key from `weights` with probability proportional to its weight.
 
 - **Parameters:**
-  - `object` (Array|Object): Source collection.
-- **Returns:** A random value, or `undefined`.
+  - `weights` (Object): Map of key → non-negative weight; fractions such as `0.3` work.
+- **Returns:** Selected key, or `undefined` for empty or nullish input.
+- **Throws:** `RangeError` when the total of the weights is not a positive finite number.
+
+### randomElement(collection)
+
+Picks a random value from an array or from an object's own enumerable values.
+
+- **Parameters:**
+  - `collection` (Array|Object): Source collection.
+- **Returns:** A random value, or `undefined` for empty or nullish input.
 
 ## Deterministic Random (seeded)
 
 ### mulberry32(seed)
 
-Returns a deterministic PRNG (Mulberry32) seeded by a 32-bit integer or by a string (hashed internally to 32 bits). Each call to the returned function produces a `[0, 1)` float. Very fast, but only 32 bits of state — not for cryptographic use.
+Returns a deterministic Mulberry32 pseudo-random number generator. Each call to the returned function produces a float in `[0, 1)`.
 
 - **Parameters:**
-  - `seed` (Number|String): Seed value.
+  - `seed` (Number|String): Seed value; a string is hashed with 32-bit FNV-1a, and a number is truncated to a 32-bit integer.
 - **Returns:** Function that returns a `Number` in `[0, 1)` per call.
 
-### seedHex(seed, length)
+### hexFromSeed(seed, length)
 
-Builds a deterministic hex string of the requested length from a seed via `mulberry32`. Same seed always yields the same output. Useful for short, repeatable identifiers (e.g., proxy session stickiness).
+Builds a hex string of the requested length from a seed with `mulberry32`. The same seed always gives the same output.
 
 - **Parameters:**
-  - `seed` (Any): Seed value (coerced to string).
+  - `seed` (Any): Seed value, converted with `castString`.
   - `length` (Number): Output length in hex characters. Required.
 - **Returns:** Hex string.
+- **Throws:** `RangeError` when `length` is not a non-negative safe integer.
 
 ## Hashing
 
@@ -250,17 +258,17 @@ Hashes the UTF-8 bytes of a value with the 32-bit FNV-1a algorithm.
 
 - **Parameters:**
   - `value` (Any): Value to hash. Non-strings go through `castString` first.
-- **Returns:** Base-36 string.
+- **Returns:** 8-character lowercase hex string.
 
 ## Predicates
 
-### checkEmpty(value)
+### isBlank(value)
 
-Like es-toolkit's `isEmpty` but additionally treats `0` (numeric zero) as empty.
+Checks whether a value has no content, using es-toolkit's `isEmpty` for everything except numbers, BigInts, functions, symbols, dates and errors.
 
 - **Parameters:**
   - `value` (Any): Value to test.
-- **Returns:** `Boolean`.
+- **Returns:** `Boolean`: `true` for `null`, `undefined`, `0`, `0n`, booleans, and empty strings, arrays, objects, `Map`s and `Set`s; `false` for other numbers and BigInts, including `NaN`, for functions, symbols, `Date`s and `Error`s, and for a whitespace-only string.
 
 ### isInt32(value)
 
@@ -272,174 +280,170 @@ Tests whether `value` is an integer within the signed 32-bit range.
 
 ### isPositiveNumber(value)
 
-Tests whether `value` is a finite positive number (excludes `NaN`, `Infinity`, non-numbers, `0`, and negatives).
+Tests whether `value` is a finite positive number.
 
 - **Parameters:**
   - `value` (Any): Value to test.
-- **Returns:** `Boolean`.
+- **Returns:** `Boolean`; `false` for `0`, negatives, `NaN`, `Infinity` and non-numbers.
 
 ## Objects
 
 ### coerceObjectNumbers(object)
 
-Walks an object's own enumerable keys and converts string values that match a numeric pattern (e.g., `"1.5"`, `"-3"`, `"1e3"`) to `Number`. Non-string values and non-strict numeric strings (e.g., `"12abc"`, `"1,000"`) are left untouched. Mutates the input.
+Converts the numeric string values in an object, such as `"1.5"`, `"-3"` or `"1e3"`, to `Number`.
 
 - **Parameters:**
-  - `object` (Object): Object to coerce in place.
-- **Returns:** The same `object`.
+  - `object` (Object|Array): Object to coerce in place; nested plain objects and arrays are walked too, and circular references are visited once.
+- **Returns:** The same `object`; non-string values, partly numeric strings such as `"12abc"` or `"1,000"`, strings whose number would not be finite, and integers beyond `Number.MAX_SAFE_INTEGER` stay unchanged.
+- **Throws:** `TypeError` when `object` is not an object or array.
 
 ### coerceObjectIntegers(object)
 
-Same as `coerceObjectNumbers` but only converts whole integer strings via `parseInt` (e.g., `"002"` → `2`, `"-7"` → `-7`). Mutates the input.
+Converts the whole-integer string values in an object, such as `"002"` or `"-7"`, to `Number` with `parseInt`.
 
 - **Parameters:**
-  - `object` (Object): Object to coerce in place.
-- **Returns:** The same `object`.
+  - `object` (Object|Array): Object to coerce in place; nested plain objects and arrays are walked too, and circular references are visited once.
+- **Returns:** The same `object`; integers beyond `Number.MAX_SAFE_INTEGER` and all other values stay unchanged.
+- **Throws:** `TypeError` when `object` is not an object or array.
 
-### findNodeByKey(key, node, pair = null)
+### coerceObjectStrings(object)
 
-Depth-first search through a nested object for the first node that owns `key`. If `pair` is provided, the node's value at `key` must equal `pair` (strict equality, supports falsy values like `false` / `0` / `""`).
+Converts every value in an object to a string with `castString`.
 
 - **Parameters:**
+  - `object` (Object|Array): Object to coerce in place; nested plain objects and arrays are walked too, and circular references are visited once.
+- **Returns:** The same `object`; `null` and `undefined` become `""`, and other objects such as a `Date` are serialized as one value.
+- **Throws:** `TypeError` when `object` is not an object or array.
+
+### findNodeByKey(node, key, expectedValue)
+
+Searches a nested object depth-first for the first node that owns `key`.
+
+- **Parameters:**
+  - `node` (Object): Tree to search; circular references are visited once.
   - `key` (String): Property name to find.
-  - `node` (Object): Tree to search.
-  - `pair` (Any): Optional value constraint. `null` means "match any value".
+  - `expectedValue` (Any): Value the node's `key` must equal by `Object.is`, so `NaN` matches `NaN` and `-0` does not match `0`; `null`, `false`, `0` and `""` count as given. Omitted means any value.
 - **Returns:** The matching node, or `null` if not found.
 
-### waitForProperty(object, property, timeoutMs, interval = 100)
+### waitForProperty(object, property, timeoutMs, intervalMs = 100)
 
-Polls `object` until it owns `property`, then resolves with the property's value. Rejects after `timeout` milliseconds.
+Polls `object` until it owns `property`, then resolves with the property's value. Rejects after `timeoutMs` milliseconds.
 
 - **Parameters:**
   - `object` (Object): Object to watch.
   - `property` (String): Property name to wait for.
   - `timeoutMs` (Number): Maximum wait time in milliseconds.
-  - `interval` (Number): Poll interval in milliseconds.
+  - `intervalMs` (Number): Poll interval in milliseconds.
 - **Returns:** `Promise` resolving to the property's value.
-- **Throws:** When the property does not appear within `timeoutMs`.
+- **Throws:** When the property does not appear within `timeoutMs`, and `RangeError` when `timeoutMs` is not a positive number.
 
 ### shuffleObject(object)
 
-Returns a new object whose entries are in random order (the underlying iteration order is the only thing being shuffled).
+Returns a new object with the same entries in random order.
 
 - **Parameters:**
   - `object` (Object): Source object.
-- **Returns:** New object with the same keys/values in shuffled order.
-
-### objectStringify(object)
-
-Recursively walks an object and converts every leaf value to `String(value)`. Nested objects and arrays are descended into; mutates the input.
-
-- **Parameters:**
-  - `object` (Object): Object to mutate.
-- **Returns:** The same `object`.
+- **Returns:** New object with the same keys/values in shuffled order; integer-like keys such as `"1"` always come first in ascending order.
 
 ### deepFreeze(value)
 
-Deep counterpart of `Object.freeze`: freezes a value and everything reachable from it, whatever the type. Mutates the input.
+Freezes a value and everything reachable from it, whatever the type.
 
 - **Parameters:**
-  - `value` (Any): Value to freeze. Primitives are returned untouched.
+  - `value` (Any): Value to freeze in place. Primitives are returned untouched.
 - **Returns:** The same `value`.
 
 ### unwrapDefault(value)
 
-Peels nested `default` properties off a value until one without `default` is left.
+Peels nested `default` exports off a module object.
 
 - **Parameters:**
-  - `value` (Any): Value to unwrap. Non-objects come back untouched, and a circular `default` chain stops at the first repeated object.
+  - `value` (Any): Value to unwrap. Only an object with a truthy `__esModule` or a real module namespace is unwrapped; any other value, a plain `{default: ...}` object included, comes back untouched, and a circular `default` chain stops at the first repeated object.
 - **Returns:** The innermost value.
 
 ## Cookies
 
-### cookiesFromResponse(response, decodeValues = false)
+### cookiesFromResponse(response, {decodeValues = false} = {})
 
-Parses the `Set-Cookie` headers off a response-like object (compatible with Node `http`, fetch responses, or anything with `headers["set-cookie"]`) and returns a flat `{name: value}` map via `set-cookie-parser`.
+Parses the `Set-Cookie` headers of a response into a flat `{name: value}` map with `set-cookie-parser`.
 
 - **Parameters:**
-  - `response` (Object): Response-like with parsed headers.
-  - `decodeValues` (Boolean): Whether to URL-decode cookie values.
-- **Returns:** Map of cookie name → value.
+  - `response` (Object): Response-like object with parsed headers: a Node `http` response, a fetch response, or anything with `headers["set-cookie"]`.
+  - `options.decodeValues` (Boolean): Whether to URL-decode cookie values. Default `false`.
+- **Returns:** Prototype-less map of cookie name → value; for a repeated name the last value wins.
 
 ### cookiesToHeader(cookies)
 
-Serializes a `{name: value}` map into a `Cookie:` header string (`name=value` pairs joined with `"; "`). Null/undefined values are dropped.
+Serializes a `{name: value}` map into a `Cookie:` header string of `name=value` pairs joined with `"; "`.
 
 - **Parameters:**
-  - `cookies` (Object): Map of cookie name → value.
-- **Returns:** Cookie header string, or `""` for empty/missing input.
+  - `cookies` (Object): Map of cookie name → value; `null` and `undefined` values are skipped.
+- **Returns:** Cookie header string, or `""` for empty or missing input.
 
 ### cookiesFromHeader(header)
 
-Parses a single `Cookie:` header string into a `{name: value}` map. Pieces without `=` are skipped; multiple `=` inside a value are preserved.
+Parses a single `Cookie:` header string into a `{name: value}` map.
 
 - **Parameters:**
-  - `header` (String): Cookie header value.
-- **Returns:** Map of cookie name → value. Empty input returns `{}`.
+  - `header` (String): Cookie header value; pieces without `=` are skipped, and `=` inside a value is kept.
+- **Returns:** Prototype-less map of cookie name → value, empty for empty input; for a repeated name the first value wins.
 
 ## HTTP Helpers
 
-### isTransientHttpCode(httpCode)
+### isTransientHttpStatus(httpStatus)
 
-Flags HTTP status codes that are typically transient or worth retrying (missing/`NaN`, `100`, `402`, `407`, `460-469`, anything `≥ 500`).
+Flags HTTP status codes worth retrying.
 
 - **Parameters:**
-  - `httpCode` (Number|null|undefined): Status code to inspect.
-- **Returns:** `Boolean`.
+  - `httpStatus` (Number|null|undefined): Status code to inspect.
+- **Returns:** `Boolean`; `true` for a missing or `NaN` status, `100`, `402`, `407`, `460-469` and anything `≥ 500`.
 
 ### getResponseError(error, limit = 200)
 
-Extracts a short error description from an HTTP error-like object. Prefers `error.response.status|error.response.data`, then `error.response.data`, then `error.message`. Truncates the result to `limit` characters via `limitString`.
+Extracts a short error description from an HTTP error-like object. It prefers `error.response.status|error.response.data`, then `error.response.data`, then `error.message`.
 
 - **Parameters:**
-  - `error` (Error): Error from an HTTP client.
-  - `limit` (Number): Maximum length of the returned string.
-- **Returns:** Trimmed error description.
+  - `error` (Any): Error from an HTTP client; a non-string response body and a value without `message`, such as a thrown string, are converted with `castString`.
+  - `limit` (Number): Maximum length of the returned string. Default `200`.
+- **Returns:** Error description, trimmed first and then cut to at most `limit` characters.
 
 ## Proxy Helpers
 
 ### normalizeProxy(proxy, protocol = "http")
 
-Normalizes a wide range of proxy formats into a canonical `protocol://[user:pass@]host:port` URL. Supports:
-
-- `host:port`
-- `host:port:user:pass` (auth appended)
-- `user:pass:host:port` (auth prepended; auto-detected via numeric port pattern)
-- `host:portStart:portEnd:user:pass` (random port in range, inclusive)
-- `user:pass:host:portStart:portEnd` (auth prepended, random port in range)
-- `user:pass@host:port`
-- `user:pass@host:portStart:portEnd` (random port in range)
-- Any of the above prefixed with `scheme://` (`http`, `https`, `socks5`, `socks5h`, …)
-
-Returns `null` for empty or non-string input. Does not crash on unparseable input — returns it as-is wrapped with `protocol://`.
+Normalizes a proxy string into a canonical `protocol://[user:pass@]host:port` URL.
 
 - **Parameters:**
-  - `proxy` (String): Source proxy string.
+  - `proxy` (String): Source proxy string in one of these formats:
+    - `host:port`
+    - `host:port:user:pass` (auth appended)
+    - `user:pass:host:port` (auth prepended; auto-detected via numeric port pattern)
+    - `host:portStart:portEnd:user:pass` (random port in range, inclusive)
+    - `user:pass:host:portStart:portEnd` (auth prepended, random port in range)
+    - `user:pass@host:port`
+    - `user:pass@host:portStart:portEnd` (random port in range)
+    - Any of the above prefixed with `scheme://` (`http`, `https`, `socks5`, `socks5h`, …)
+    - `host` may be an IPv4 address, a domain name, or an IPv6 address in brackets such as `[2001:db8::1]`
   - `protocol` (String): Default protocol when none is present in the input.
-- **Returns:** Canonical proxy URL, or `null` when input is empty/missing.
+- **Returns:** Canonical proxy URL with a lowercase scheme; input in an unknown format comes back as-is with `protocol://` in front, and empty or missing input gives `null`.
 
 ### parseProxy(proxy, protocol = "http")
 
-Normalizes `proxy` via `normalizeProxy`, then decomposes it into structured fields. Returns `null` when normalization fails (empty input).
+Normalizes `proxy` with `normalizeProxy`, then splits it into structured fields.
 
 - **Parameters:**
   - `proxy` (String): Source proxy string.
   - `protocol` (String): Default protocol when none is present in the input.
-- **Returns:** `{protocol, host, port, auth?: {username, password}}` or `null`.
+- **Returns:** `{protocol, host, port?, auth?: {username, password}}`, or `null` for empty input; an IPv6 `host` comes without brackets and `port` is left out when the input has no numeric port.
 
 ### proxyValue(rawProxy, replacements = {})
 
 Picks a random proxy from a newline-separated list, normalizes it, and applies placeholder substitution.
 
-`{SESSION}` is a built-in placeholder:
-
-- If `SESSION` is not provided, it is autofilled with a non-secure `randomHex(8)`.
-- If `SESSION` is a string, it is treated as a seed and replaced via `seedHex(seed, 8)` (deterministic).
-- If `SESSION` is a function, the function is called per invocation.
-
-Any other key in `replacements` is also substituted (`{KEY}` → value). For non-SESSION entries: functions are called, strings are used literally.
-
 - **Parameters:**
   - `rawProxy` (String): Newline-separated proxy list.
-  - `replacements` (Object): Placeholder values keyed by placeholder name.
+  - `replacements` (Object): Placeholder values keyed by placeholder name; every `{KEY}` takes the function's return value, or `String(value)` for any other value, inserted literally. `{SESSION}` is built in:
+    - If `SESSION` is not provided, it is autofilled with a non-secure `randomHex(8)`.
+    - If `SESSION` is a function, the function is called per invocation.
+    - Any other `SESSION` value is a seed, replaced via `hexFromSeed(String(SESSION), 8)` (deterministic).
 - **Returns:** Final proxy URL string, or `null` if the list is empty.
