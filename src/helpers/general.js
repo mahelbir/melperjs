@@ -51,6 +51,17 @@ export function pickWeightedKey(weights, generateRandomFraction) {
     return weightedKeys[lastIndex];
 }
 
+export function splitProxyParts(proxyText) {
+    if (!proxyText.includes("[")) return proxyText.split(":");
+    const isOpenBracketPart = (proxyPart) => proxyPart?.startsWith("[") && !proxyPart.includes("]");
+    const proxyParts = [];
+    for (const proxyPart of proxyText.split(":")) {
+        if (isOpenBracketPart(proxyParts.at(-1))) proxyParts[proxyParts.length - 1] += `:${proxyPart}`;
+        else proxyParts.push(proxyPart);
+    }
+    return isOpenBracketPart(proxyParts.at(-1)) ? proxyText.split(":") : proxyParts;
+}
+
 export function computeFnv1a(text) {
     let fnvHash = FNV_OFFSET_BASIS;
     for (const byte of TEXT_ENCODER.encode(text)) {

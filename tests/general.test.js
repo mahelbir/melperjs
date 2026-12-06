@@ -1244,6 +1244,26 @@ describe("getResponseError", () => {
 });
 
 
+const proxyHostCases = [
+    {hostLabel: "IPv4", proxyHost: "1.2.3.4", parsedHost: "1.2.3.4"},
+    {hostLabel: "domain", proxyHost: "proxy.example.com", parsedHost: "proxy.example.com"},
+    {hostLabel: "localhost", proxyHost: "localhost", parsedHost: "localhost"},
+    {hostLabel: "IPv6", proxyHost: "[2001:db8::1]", parsedHost: "2001:db8::1"}
+];
+const proxyFormatCases = [
+    {formatLabel: "host:port", buildProxy: (proxyHost) => `${proxyHost}:8080`, hasAuth: false},
+    {formatLabel: "user:pass@host:port", buildProxy: (proxyHost) => `user:pass@${proxyHost}:8080`, hasAuth: true},
+    {formatLabel: "host:port:user:pass", buildProxy: (proxyHost) => `${proxyHost}:8080:user:pass`, hasAuth: true},
+    {formatLabel: "user:pass:host:port", buildProxy: (proxyHost) => `user:pass:${proxyHost}:8080`, hasAuth: true}
+];
+const proxyRangeFormatCases = [
+    {formatLabel: "host:portStart:portEnd", buildProxy: (proxyHost) => `${proxyHost}:8000:8010`, hasAuth: false},
+    {formatLabel: "user:pass@host:portStart:portEnd", buildProxy: (proxyHost) => `user:pass@${proxyHost}:8000:8010`, hasAuth: true},
+    {formatLabel: "host:portStart:portEnd:user:pass", buildProxy: (proxyHost) => `${proxyHost}:8000:8010:user:pass`, hasAuth: true},
+    {formatLabel: "user:pass:host:portStart:portEnd", buildProxy: (proxyHost) => `user:pass:${proxyHost}:8000:8010`, hasAuth: true}
+];
+const proxySchemes = ["http", "https", "socks4", "socks5", "socks5h"];
+
 describe("normalizeProxy", () => {
     describe("plain host:port", () => {
         it("formats IP", () => {
@@ -1378,6 +1398,9 @@ describe("normalizeProxy", () => {
             const port = parseInt(result.split(":").pop());
             assert.ok(port >= 9000 && port <= 9010);
         });
+        it("4-part: numeric user + IPv6 host resolves to auth-first", () => {
+            assert.equal(normalizeProxy("1234:5678:[2001:db8::1]:8080"), "http://1234:5678@[2001:db8::1]:8080");
+        });
         it("4-part: both sides letter-y stays in host-first fallback", () => {
             assert.equal(normalizeProxy("admin:1234:host:8080"), "http://host:8080@admin:1234");
         });
@@ -1398,6 +1421,73 @@ describe("normalizeProxy", () => {
         });
         it("3-part with numeric but reversed range (start > end) is left unchanged", () => {
             assert.equal(normalizeProxy("host:9000:8000"), "http://host:9000:8000");
+        });
+        it("uses the single port of a range whose ends are equal", () => {
+            assert.equal(normalizeProxy("1.2.3.4:8000:8000"), "http://1.2.3.4:8000");
+        });
+        it("returns a port outside 1-65535 and a trailing slash as given", () => {
+            assert.equal(normalizeProxy("proxy.example.com:99999"), "http://proxy.example.com:99999");
+            assert.equal(normalizeProxy("http://1.2.3.4:8080/"), "http://1.2.3.4:8080/");
+        });
+    });
+
+    describe("every format with every host kind and scheme", () => {
+        for (const {hostLabel, proxyHost} of proxyHostCases) {
+            for (const {formatLabel, buildProxy, hasAuth} of proxyFormatCases) {
+                it(`${formatLabel} with an ${hostLabel} host`, () => {
+                    const expectedAuth = hasAuth ? "user:pass@" : "";
+                    assert.equal(normalizeProxy(buildProxy(proxyHost)), `http://${expectedAuth}${proxyHost}:8080`);
+                    for (const proxyScheme of proxySchemes) {
+                        assert.equal(
+                            normalizeProxy(`${proxyScheme}://${buildProxy(proxyHost)}`),
+                            `${proxyScheme}://${expectedAuth}${proxyHost}:8080`
+                        );
+                    }
+                });
+            }
+        }
+    });
+
+    describe("every port range format reaches both ends", () => {
+        for (const {hostLabel, proxyHost} of proxyHostCases) {
+            for (const {formatLabel, buildProxy, hasAuth} of proxyRangeFormatCases) {
+                it(`${formatLabel} with an ${hostLabel} host`, (t) => {
+                    const expectedAuth = hasAuth ? "user:pass@" : "";
+                    t.mock.method(Math, "random", () => 0);
+                    assert.equal(normalizeProxy(buildProxy(proxyHost)), `http://${expectedAuth}${proxyHost}:8000`);
+                    t.mock.method(Math, "random", () => 0.9999999);
+                    assert.equal(normalizeProxy(buildProxy(proxyHost)), `http://${expectedAuth}${proxyHost}:8010`);
+                });
+            }
+        }
+    });
+
+    describe("credentials and placeholders", () => {
+        it("keeps placeholders and provider parameters in every auth format", () => {
+            assert.equal(normalizeProxy("1.2.3.4:8080:user-{SESSION}:pass"), "http://user-{SESSION}:pass@1.2.3.4:8080");
+            assert.equal(normalizeProxy("user-{SESSION}:pass:1.2.3.4:8080"), "http://user-{SESSION}:pass@1.2.3.4:8080");
+            assert.equal(
+                normalizeProxy("user-zone-us-session-{SESSION}:pass@proxy.example.com:8080"),
+                "http://user-zone-us-session-{SESSION}:pass@proxy.example.com:8080"
+            );
+        });
+
+        it("keeps a username without password and a colon inside an @ password", () => {
+            assert.equal(normalizeProxy("user@1.2.3.4:8080"), "http://user@1.2.3.4:8080");
+            assert.equal(normalizeProxy("user:pa:ss@1.2.3.4:8080"), "http://user:pa:ss@1.2.3.4:8080");
+        });
+
+        it("keeps a bracket inside a password", () => {
+            assert.equal(normalizeProxy("1.2.3.4:8080:user:pa]ss"), "http://user:pa]ss@1.2.3.4:8080");
+            assert.equal(normalizeProxy("1.2.3.4:8080:user:[pass"), "http://user:[pass@1.2.3.4:8080");
+        });
+    });
+
+    describe("scheme case", () => {
+        it("lowercases the scheme from the input and from the protocol parameter", () => {
+            assert.equal(normalizeProxy("HTTP://1.2.3.4:8080"), "http://1.2.3.4:8080");
+            assert.equal(normalizeProxy("SOCKS5://user:pass@1.2.3.4:1080"), "socks5://user:pass@1.2.3.4:1080");
+            assert.equal(normalizeProxy("1.2.3.4:1080", "SOCKS5"), "socks5://1.2.3.4:1080");
         });
     });
 });
@@ -1420,6 +1510,81 @@ describe("parseProxy", () => {
         assert.equal(obj.host, "1.2.3.4");
         assert.equal(obj.port, 8080);
         assert.equal(obj.auth, undefined);
+    });
+
+    describe("every format with every host kind and scheme", () => {
+        for (const {hostLabel, proxyHost, parsedHost} of proxyHostCases) {
+            for (const {formatLabel, buildProxy, hasAuth} of proxyFormatCases) {
+                it(`${formatLabel} with an ${hostLabel} host`, () => {
+                    const buildParsedProxy = (protocol) => ({
+                        protocol,
+                        host: parsedHost,
+                        port: 8080,
+                        ...(hasAuth ? {auth: {username: "user", password: "pass"}} : {})
+                    });
+                    assert.deepEqual(parseProxy(buildProxy(proxyHost)), buildParsedProxy("http"));
+                    assert.deepEqual(parseProxy(buildProxy(proxyHost), "socks5"), buildParsedProxy("socks5"));
+                    for (const proxyScheme of proxySchemes) {
+                        assert.deepEqual(parseProxy(`${proxyScheme}://${buildProxy(proxyHost)}`), buildParsedProxy(proxyScheme));
+                    }
+                });
+            }
+        }
+    });
+
+    describe("every port range format reaches both ends", () => {
+        for (const {hostLabel, proxyHost, parsedHost} of proxyHostCases) {
+            for (const {formatLabel, buildProxy} of proxyRangeFormatCases) {
+                it(`${formatLabel} with an ${hostLabel} host`, (t) => {
+                    t.mock.method(Math, "random", () => 0);
+                    assert.equal(parseProxy(buildProxy(proxyHost)).port, 8000);
+                    t.mock.method(Math, "random", () => 0.9999999);
+                    assert.equal(parseProxy(buildProxy(proxyHost)).port, 8010);
+                    assert.equal(parseProxy(buildProxy(proxyHost)).host, parsedHost);
+                });
+            }
+        }
+    });
+
+    it("splits credentials at the last @ and the first colon", () => {
+        assert.deepEqual(parseProxy("user:p@ss@1.2.3.4:8080").auth, {username: "user", password: "p@ss"});
+        assert.deepEqual(parseProxy("user:pa:ss@1.2.3.4:8080").auth, {username: "user", password: "pa:ss"});
+        assert.deepEqual(parseProxy("user@1.2.3.4:8080").auth, {username: "user", password: ""});
+        assert.deepEqual(parseProxy("1.2.3.4:8080:user:pa]ss").auth, {username: "user", password: "pa]ss"});
+    });
+
+    it("keeps placeholders and provider parameters in the username", () => {
+        assert.deepEqual(
+            parseProxy("1.2.3.4:8080:user-zone-us-session-{SESSION}:pass").auth,
+            {username: "user-zone-us-session-{SESSION}", password: "pass"}
+        );
+    });
+
+    it("returns null for empty, whitespace-only and missing input", () => {
+        assert.equal(parseProxy(""), null);
+        assert.equal(parseProxy("   "), null);
+        assert.equal(parseProxy(null), null);
+        assert.equal(parseProxy(undefined), null);
+    });
+
+    it("lowercases the protocol", () => {
+        assert.equal(parseProxy("SOCKS5://1.2.3.4:1080").protocol, "socks5");
+    });
+
+    it("prefers the scheme in the input over the protocol parameter", () => {
+        assert.equal(parseProxy("https://1.2.3.4:8080", "socks5").protocol, "https");
+    });
+
+    it("ignores a trailing slash and omits a missing or non-numeric port, like Node's urlToHttpOptions", () => {
+        assert.deepEqual(parseProxy("http://user:pass@1.2.3.4:8080/"), {
+            protocol: "http",
+            host: "1.2.3.4",
+            port: 8080,
+            auth: {username: "user", password: "pass"}
+        });
+        assert.deepEqual(parseProxy("hostonly"), {protocol: "http", host: "hostonly"});
+        assert.deepEqual(parseProxy("user:pass@hostonly"), {protocol: "http", host: "hostonly", auth: {username: "user", password: "pass"}});
+        assert.deepEqual(parseProxy("proxy.example.com:abc"), {protocol: "http", host: "proxy.example.com"});
     });
 });
 
@@ -1468,5 +1633,67 @@ describe("proxyValue", () => {
         const pool = "1.2.3.4:8080:user-{MYTOKEN}:pass";
         const result = proxyValue(pool, {MYTOKEN: () => "anything"});
         assert.match(result, /user-anything:pass@/);
+    });
+
+    it("replaces every occurrence of a placeholder", () => {
+        const pool = "1.2.3.4:8080:user-{SESSION}-{ZONE}:pass-{SESSION}-{ZONE}";
+        assert.equal(proxyValue(pool, {SESSION: () => "abc", ZONE: "us"}), "http://user-abc-us:pass-abc-us@1.2.3.4:8080");
+    });
+
+    it("inserts a value with $ patterns literally", () => {
+        const pool = "1.2.3.4:8080:user-{TAG}:pass";
+        assert.equal(proxyValue(pool, {TAG: "a$&b$1"}), "http://user-a$&b$1:pass@1.2.3.4:8080");
+    });
+
+    it("picks the first and the last line, skipping blank lines and \\r\\n endings", (t) => {
+        const pool = "\r\n  1.2.3.4:8080  \r\n\r\n5.6.7.8:9090:user:pass\r\n";
+        t.mock.method(Math, "random", () => 0);
+        assert.equal(proxyValue(pool), "http://1.2.3.4:8080");
+        t.mock.method(Math, "random", () => 0.9999999);
+        assert.equal(proxyValue(pool), "http://user:pass@5.6.7.8:9090");
+    });
+
+    it("normalizes every format with every host kind", () => {
+        for (const {proxyHost} of proxyHostCases) {
+            for (const {buildProxy, hasAuth} of proxyFormatCases) {
+                const expectedAuth = hasAuth ? "user:pass@" : "";
+                assert.equal(proxyValue(buildProxy(proxyHost)), `http://${expectedAuth}${proxyHost}:8080`);
+            }
+        }
+    });
+
+    it("picks a port from a range", (t) => {
+        t.mock.method(Math, "random", () => 0);
+        assert.equal(proxyValue("user:pass@1.2.3.4:8000:8010"), "http://user:pass@1.2.3.4:8000");
+    });
+
+    it("leaves a proxy without placeholders and an unknown placeholder untouched", () => {
+        assert.equal(proxyValue("1.2.3.4:8080:user:pass", {ZONE: "us"}), "http://user:pass@1.2.3.4:8080");
+        assert.equal(proxyValue("1.2.3.4:8080:user-{ZONE}:pass"), "http://user-{ZONE}:pass@1.2.3.4:8080");
+    });
+
+    it("replaces a placeholder in the host", () => {
+        assert.equal(proxyValue("{COUNTRY}.proxy.com:8080", {COUNTRY: "de"}), "http://de.proxy.com:8080");
+    });
+
+    it("treats 0 and other numbers as SESSION seeds and empty values as missing", () => {
+        const pool = "1.2.3.4:8080:user-{SESSION}:pass";
+        assert.equal(proxyValue(pool, {SESSION: 0}), `http://user-${hexFromSeed("0", 8)}:pass@1.2.3.4:8080`);
+        assert.equal(proxyValue(pool, {SESSION: 123}), `http://user-${hexFromSeed("123", 8)}:pass@1.2.3.4:8080`);
+        for (const emptySession of ["", null, false, undefined]) {
+            assert.match(proxyValue(pool, {SESSION: emptySession}), /^http:\/\/user-[0-9a-f]{8}:pass@1\.2\.3\.4:8080$/);
+        }
+    });
+
+    it("calls each replacement function once per call", () => {
+        let sessionCallCount = 0;
+        let zoneCallCount = 0;
+        const pool = "1.2.3.4:8080:user-{SESSION}-{ZONE}:pass-{SESSION}-{ZONE}";
+        assert.equal(
+            proxyValue(pool, {SESSION: () => ++sessionCallCount, ZONE: () => `z${++zoneCallCount}`}),
+            "http://user-1-z1:pass-1-z1@1.2.3.4:8080"
+        );
+        assert.equal(sessionCallCount, 1);
+        assert.equal(zoneCallCount, 1);
     });
 });

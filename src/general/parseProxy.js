@@ -1,4 +1,5 @@
 import {normalizeProxy} from "./normalizeProxy.js";
+import {splitProxyParts} from "../helpers/general.js";
 
 export function parseProxy(proxy, protocol = "http") {
     const normalized = normalizeProxy(proxy, protocol);
@@ -9,12 +10,13 @@ export function parseProxy(proxy, protocol = "http") {
     const authPart = atIndex === -1 ? null : rest.slice(0, atIndex);
     const hostPart = atIndex === -1 ? rest : rest.slice(atIndex + 1);
 
-    const [host, port] = hostPart.split(":");
+    const [host, port] = splitProxyParts(hostPart);
     const parsedProxy = {
         protocol: scheme,
-        host,
-        port: parseInt(port, 10),
+        host: host.startsWith("[") ? host.slice(1, -1) : host,
     };
+    const portNumber = parseInt(port, 10);
+    if (Number.isInteger(portNumber)) parsedProxy.port = portNumber;
 
     if (authPart !== null) {
         const colonIndex = authPart.indexOf(":");

@@ -22,10 +22,10 @@ export function proxyValue(rawProxy, replacements = {}) {
         } else {
             sessionValue = hexFromSeed(String(SESSION), 8);
         }
-        proxyUrl = proxyUrl.replace("{SESSION}", sessionValue);
+        proxyUrl = proxyUrl.replaceAll("{SESSION}", () => sessionValue);
         for (const [key, value] of Object.entries(rest)) {
             const replacementText = typeof value === "function" ? value() : String(value);
-            proxyUrl = proxyUrl.replace(`{${key}}`, replacementText);
+            proxyUrl = proxyUrl.replaceAll(`{${key}}`, () => replacementText);
         }
     }
 

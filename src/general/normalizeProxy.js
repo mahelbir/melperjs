@@ -1,4 +1,5 @@
 import {randomInteger} from "./randomInteger.js";
+import {splitProxyParts} from "../helpers/general.js";
 
 export function normalizeProxy(proxy, protocol = "http") {
     proxy = proxy?.trim();
@@ -22,9 +23,9 @@ export function normalizeProxy(proxy, protocol = "http") {
     if (!auth) {
         /* Note: when host is single-token (e.g. "localhost") AND password is all-digit port-shaped,
          the heuristic stays ambiguous; prefer `user:pass@host:port` for those cases. */
-        const parts = body.split(":");
+        const parts = splitProxyParts(body);
         const isPort = (segment) => /^\d+$/.test(segment) && +segment >= 1 && +segment <= 65535;
-        const isHost = (segment) => segment.includes(".") || /[a-z]/i.test(segment);
+        const isHost = (segment) => segment.startsWith("[") || segment.includes(".") || /[a-z]/i.test(segment);
         if (parts.length === 4) {
             if (isPort(parts[3]) && !isPort(parts[1])) {
                 // user:pass:host:port
@@ -64,7 +65,7 @@ export function normalizeProxy(proxy, protocol = "http") {
         }
     }
 
-    const parts = body.split(":");
+    const parts = splitProxyParts(body);
     if (parts.length === 3) {
         const start = Number(parts[1]);
         const end = Number(parts[2]);
@@ -73,5 +74,5 @@ export function normalizeProxy(proxy, protocol = "http") {
         }
     }
 
-    return `${protocol}://${auth}${body}`;
+    return `${protocol.toLowerCase()}://${auth}${body}`;
 }
