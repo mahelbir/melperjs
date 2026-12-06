@@ -169,13 +169,40 @@ describe("uuidFromSeed", () => {
 
 
 describe("executeCommand", () => {
-    it("resolves with trimmed stdout", async () => {
-        const out = await executeCommand("echo hello");
-        assert.equal(out, "hello");
+    it("resolves with the pid, exit code and trimmed output", async () => {
+        const commandResult = await executeCommand("node -e \"console.log(' hello '); console.error('warning')\"");
+        assert.equal(typeof commandResult.pid, "number");
+        assert.equal(commandResult.exitCode, 0);
+        assert.equal(commandResult.stdout, "hello");
+        assert.equal(commandResult.stderr, "warning");
     });
 
-    it("rejects on a failing command", async () => {
-        await assert.rejects(executeCommand("node -e \"process.exit(1)\""));
+    it("rejects on a non-zero exit with the result attached", async () => {
+        await assert.rejects(
+            executeCommand("node -e \"console.error('boom'); process.exit(3)\""),
+            (error) => {
+                assert.equal(typeof error.result.pid, "number");
+                assert.equal(error.result.exitCode, 3);
+                assert.equal(error.result.stderr, "boom");
+                return true;
+            }
+        );
+    });
+
+    it("resolves on a non-zero exit when throwOnNonZeroExitCode is false", async () => {
+        const commandResult = await executeCommand("node -e \"console.log('partial'); process.exit(2)\"", {throwOnNonZeroExitCode: false});
+        assert.equal(commandResult.exitCode, 2);
+        assert.equal(commandResult.stdout, "partial");
+    });
+
+    it("still rejects when the command is killed and throwOnNonZeroExitCode is false", async () => {
+        await assert.rejects(
+            executeCommand("node -e \"process.kill(process.pid, 'SIGTERM')\"", {throwOnNonZeroExitCode: false}),
+            (error) => {
+                assert.equal(error.result.exitCode, null);
+                return true;
+            }
+        );
     });
 });
 

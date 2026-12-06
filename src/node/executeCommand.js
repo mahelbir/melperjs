@@ -1,6 +1,18 @@
 import {execAsync} from "../helpers/node.js";
 
-export async function executeCommand(command) {
-    const {stdout} = await execAsync(command);
-    return stdout.trim();
+export async function executeCommand(command, {throwOnNonZeroExitCode = true} = {}) {
+    const execution = execAsync(command);
+    const buildCommandResult = ({stdout, stderr}) => ({
+        pid: execution.child.pid,
+        exitCode: execution.child.exitCode,
+        stdout: stdout.trim(),
+        stderr: stderr.trim()
+    });
+    try {
+        return buildCommandResult(await execution);
+    } catch (error) {
+        error.result = buildCommandResult(error);
+        if (throwOnNonZeroExitCode || !Number.isInteger(error.code)) throw error;
+        return error.result;
+    }
 }
