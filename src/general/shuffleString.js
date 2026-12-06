@@ -1,5 +1,6 @@
 import {shuffle} from "es-toolkit/array";
+import {castString} from "./castString.js";
 
 export function shuffleString(string) {
-    return shuffle(string.split("")).join("");
+    return shuffle(Array.from(castString(string))).join("");
 }

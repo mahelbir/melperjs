@@ -1,7 +1,5 @@
+import {noop} from "es-toolkit/function";
+
 export function promiseSilent(promise) {
-    return promise
-        ?.then(() => {
-        })
-        ?.catch(() => {
-        });
+    return Promise.resolve(promise).then(noop, noop);
 }

@@ -3,6 +3,7 @@ import {convertToJsonValue} from "../helpers/general.js";
 export function castString(value) {
     if (value == null) return "";
     if (typeof value === "string") return value;
+    if (value instanceof Error || value instanceof RegExp) return String(value);
     if (typeof value === "object") {
         try {
             const jsonText = JSON.stringify(value, convertToJsonValue);

@@ -1,7 +1,8 @@
 import {promises as fsp} from "fs";
 
+import {stringifyJsonFileText} from "../helpers/node.js";
+
 // Not atomic
-export function writeJsonFile(filePath, jsonValue, {space} = {}) {
-    const fileText = JSON.stringify(jsonValue, null, space);
-    return fsp.writeFile(filePath, fileText, "utf8");
+export async function writeJsonFile(filePath, jsonValue, {space} = {}) {
+    await fsp.writeFile(filePath, stringifyJsonFileText(jsonValue, space), "utf8");
 }

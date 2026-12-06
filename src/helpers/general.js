@@ -1,4 +1,4 @@
-import {isPlainObject} from "es-toolkit/predicate";
+import {isLength, isPlainObject} from "es-toolkit/predicate";
 
 export const FNV_OFFSET_BASIS = 0x811c9dc5;
 export const FNV_PRIME = 0x01000193;
@@ -14,6 +14,42 @@ export const MUTATOR_METHODS = {
     WeakSet: ["add", "delete"],
     Date: Object.getOwnPropertyNames(Date.prototype).filter(key => key.startsWith("set"))
 };
+
+export function assertLength(length) {
+    if (!isLength(length)) {
+        throw new RangeError(`length must be a non-negative safe integer, got ${length}`);
+    }
+}
+
+export function resolveRandomRange(min, max, isValidBound, boundDescription) {
+    const [lowerBound, upperBound] = max === undefined ? [0, min] : [min, max];
+    if (!isValidBound(lowerBound) || !isValidBound(upperBound)) {
+        throw new TypeError(`min and max must be ${boundDescription}, got ${lowerBound} and ${upperBound}`);
+    }
+    if (upperBound <= lowerBound) {
+        throw new RangeError(`max must be greater than min, got ${lowerBound} and ${upperBound}`);
+    }
+    return [lowerBound, upperBound];
+}
+
+export function pickWeightedKey(weights, generateRandomFraction) {
+    const weightedKeys = Object.keys(weights);
+    const cumulativeWeights = [];
+    let totalWeight = 0;
+    for (const weightedKey of weightedKeys) {
+        totalWeight += weights[weightedKey];
+        cumulativeWeights.push(totalWeight);
+    }
+    if (!(totalWeight > 0 && Number.isFinite(totalWeight))) {
+        throw new RangeError(`Total of weights must be a positive finite number, got ${totalWeight}`);
+    }
+    const randomWeight = generateRandomFraction() * totalWeight;
+    const lastIndex = weightedKeys.length - 1;
+    for (let i = 0; i < lastIndex; i++) {
+        if (randomWeight < cumulativeWeights[i]) return weightedKeys[i];
+    }
+    return weightedKeys[lastIndex];
+}
 
 export function computeFnv1a(text) {
     let fnvHash = FNV_OFFSET_BASIS;
@@ -32,6 +68,9 @@ export function convertToJsonValue(key, value) {
 }
 
 export function coerceObjectLeaves(object, coerceLeaf, visitedObjects = new WeakSet()) {
+    if (object === null || typeof object !== "object") {
+        throw new TypeError(`Expected an object or array, got ${object === null ? "null" : typeof object}`);
+    }
     if (visitedObjects.has(object)) return object;
     visitedObjects.add(object);
     for (const key of Object.keys(object)) {
@@ -39,7 +78,8 @@ export function coerceObjectLeaves(object, coerceLeaf, visitedObjects = new Weak
         if (Array.isArray(value) || isPlainObject(value)) {
             coerceObjectLeaves(value, coerceLeaf, visitedObjects);
         } else {
-            object[key] = coerceLeaf(value);
+            const coercedValue = coerceLeaf(value);
+            if (!Object.is(coercedValue, value)) object[key] = coercedValue;
         }
     }
     return object;

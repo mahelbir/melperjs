@@ -11,7 +11,7 @@ export async function gitVersion({timeZone = "UTC", fallbackVersion} = {}) {
         hourCycle: "h23"
     });
     try {
-        const {stdout} = await execFileAsync("git", ["show", "-s", "--format=%ct", "HEAD"], {encoding: "utf8"});
+        const {stdout} = await execFileAsync("git", ["show", "-s", "--no-show-signature", "--format=%ct", "HEAD"], {encoding: "utf8"});
         const timestamp = parseInt(stdout.trim(), 10);
         if (isNaN(timestamp)) throw new Error(`Unexpected git commit timestamp: ${stdout.trim()}`);
         const commitDateParts = Object.fromEntries(

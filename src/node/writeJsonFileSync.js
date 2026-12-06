@@ -1,7 +1,8 @@
 import fs from "fs";
 
+import {stringifyJsonFileText} from "../helpers/node.js";
+
 // Not atomic
 export function writeJsonFileSync(filePath, jsonValue, {space} = {}) {
-    const fileText = JSON.stringify(jsonValue, null, space);
-    return fs.writeFileSync(filePath, fileText, "utf8");
+    fs.writeFileSync(filePath, stringifyJsonFileText(jsonValue, space), "utf8");
 }

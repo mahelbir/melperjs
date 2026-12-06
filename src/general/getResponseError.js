@@ -1,11 +1,14 @@
+import {castString} from "./castString.js";
 import {limitString} from "./limitString.js";
 
 export function getResponseError(error, limit = 200) {
-    let response;
-    if (error?.response?.status && error.response.data) {
-        response = `${error.response.status}|${error.response.data}`;
-    } else if (error?.response?.data) {
-        response = error.response.data;
+    const responseStatus = error?.response?.status;
+    const responseData = error?.response?.data;
+    let errorText;
+    if (responseData) {
+        errorText = responseStatus ? `${responseStatus}|${castString(responseData)}` : castString(responseData);
+    } else {
+        errorText = error?.message ?? castString(error);
     }
-    return limitString(response || error.message, limit).trim();
+    return limitString(errorText.trim(), limit);
 }

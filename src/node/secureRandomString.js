@@ -1,8 +1,10 @@
 import crypto from "crypto";
 
 import {CONSTANTS} from "../general/CONSTANTS.js";
+import {assertLength} from "../helpers/general.js";
 
 export function secureRandomString(length, {numbers = true, uppercase = false} = {}) {
+    assertLength(length);
     let characters = CONSTANTS.LOWER_CASE;
     if (uppercase) characters += CONSTANTS.UPPER_CASE;
     if (numbers) characters += CONSTANTS.NUMBERS;

@@ -1,6 +1,8 @@
 import {CONSTANTS} from "./CONSTANTS.js";
+import {assertLength} from "../helpers/general.js";
 
 export function randomString(length, {numbers = true, uppercase = false} = {}) {
+    assertLength(length);
     let characters = CONSTANTS.LOWER_CASE;
     if (uppercase) characters += CONSTANTS.UPPER_CASE;
     if (numbers) characters += CONSTANTS.NUMBERS;

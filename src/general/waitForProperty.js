@@ -1,4 +1,9 @@
+import {isPositiveNumber} from "./isPositiveNumber.js";
+
 export function waitForProperty(object, property, timeoutMs, intervalMs = 100) {
+    if (!isPositiveNumber(timeoutMs)) {
+        return Promise.reject(new RangeError(`timeoutMs must be a positive number, got ${timeoutMs}`));
+    }
     return new Promise((resolve, reject) => {
         if (Object.hasOwn(object, property)) {
             resolve(object[property]);

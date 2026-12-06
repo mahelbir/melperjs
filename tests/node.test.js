@@ -5,6 +5,7 @@ import fsp from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
+import bcrypt from "bcryptjs";
 
 import {
     secureRandomBoolean,
@@ -73,6 +74,13 @@ describe("secureRandomString", () => {
         }
         assert.ok(hasUpper);
     });
+
+    it("rejects a fractional or invalid length instead of looping forever", () => {
+        for (const length of [2.5, -1, NaN, undefined]) {
+            assert.throws(() => secureRandomString(length), RangeError);
+            assert.throws(() => secureRandomHex(length), RangeError);
+        }
+    });
 });
 
 
@@ -118,6 +126,13 @@ describe("secureRandomWeighted / secureRandomElement", () => {
     it("secureRandomWeighted returns undefined for falsy input", () => {
         assert.equal(secureRandomWeighted(null), undefined);
         assert.equal(secureRandomWeighted(undefined), undefined);
+    });
+
+    it("secureRandomWeighted picks fractional weights in proportion", () => {
+        const pickCounts = {a: 0, b: 0};
+        for (let i = 0; i < 2000; i++) pickCounts[secureRandomWeighted({a: 0.3, b: 0.7})]++;
+        assert.ok(pickCounts.a > 400 && pickCounts.a < 800);
+        assert.throws(() => secureRandomWeighted({a: 0}), RangeError);
     });
 
     it("secureRandomElement returns an array element", () => {
@@ -179,6 +194,11 @@ describe("executeCommand", () => {
             }
         );
     });
+
+    it("accepts output larger than Node's 1 MiB default buffer", async () => {
+        const commandResult = await executeCommand("node -e \"process.stdout.write('x'.repeat(2 * 1024 * 1024))\"");
+        assert.equal(commandResult.stdout.length, 2 * 1024 * 1024);
+    });
 });
 
 
@@ -209,7 +229,9 @@ describe("hostIp", () => {
         mock.method(os, "networkInterfaces", () => ({
             eth0: [
                 {address: "192.168.1.20", family: "IPv4", internal: false},
-                {address: "169.254.10.1", family: "IPv4", internal: false}
+                {address: "169.254.10.1", family: "IPv4", internal: false},
+                {address: "198.18.0.1", family: "IPv4", internal: false},
+                {address: "240.0.0.1", family: "IPv4", internal: false}
             ]
         }));
         assert.equal(hostIp(), "127.0.0.1");
@@ -254,6 +276,14 @@ describe("createNumberedDirs", () => {
             assert.ok(fs.existsSync(path.join(dir, i.toString())));
         }
     });
+
+    it("rejects bounds that are not safe integers or are reversed, before creating anything", async () => {
+        const dir = tmpPath("numdir-invalid");
+        await assert.rejects(createNumberedDirs(dir, "1", "3"), TypeError);
+        await assert.rejects(createNumberedDirs(dir, 0.5, 3), TypeError);
+        await assert.rejects(createNumberedDirs(dir, 5, 2), RangeError);
+        assert.equal(fs.existsSync(dir), false);
+    });
 });
 
 
@@ -280,6 +310,13 @@ describe("hash / md5 / sha256", () => {
         assert.equal(hash("sha1", "abc", 7), hash("sha1", "abc").slice(0, 7));
         assert.equal(md5("hello", 10), "5d41402abc");
         assert.equal(sha256("hello", 10), sha256("hello").slice(0, 10));
+    });
+
+    it("returns the full digest for a nullish length and rejects other invalid lengths", () => {
+        assert.equal(md5("hello", null), md5("hello"));
+        for (const length of [0, -2, 2.5, "10"]) {
+            assert.throws(() => md5("hello", length), RangeError);
+        }
     });
 });
 
@@ -315,6 +352,8 @@ describe("encodeBase64 / decodeBase64", () => {
         assert.throws(() => decodeBase64("YWJjZ"), SyntaxError);
         assert.throws(() => decodeBase64("YW=Jj"), SyntaxError);
         assert.throws(() => decodeBase64("YWI=="), SyntaxError);
+        assert.throws(() => decodeBase64("a+b_"), SyntaxError);
+        assert.throws(() => decodeBase64("YW Jj"), SyntaxError);
         assert.equal(typeof decodeBase64("not base64!!", "utf8", {throwOnError: false}), "string");
     });
 });
@@ -385,6 +424,20 @@ describe("bcryptHash / bcryptVerify", () => {
         assert.equal(await bcryptVerify("password", hashed, {key: "secret", dummy: 4}), true);
         assert.equal(await bcryptVerify("wrong", hashed, {key: "secret", dummy: 4}), false);
     });
+
+    it("rejects input that is not a string", async () => {
+        await assert.rejects(bcryptHash(undefined, {strength: 4}), TypeError);
+        await assert.rejects(bcryptHash("password", {key: null, strength: 4}), TypeError);
+        await assert.rejects(bcryptVerify(null, "$2b$04$abc"), TypeError);
+    });
+
+    it("refuses to hash input over 72 bytes when preHash is off but still verifies old hashes", async () => {
+        const longPassword = "x".repeat(72);
+        await assert.rejects(bcryptHash(longPassword, {key: "pepper", preHash: false, strength: 4}), RangeError);
+        const legacyHash = await bcrypt.hash(longPassword + "pepper", 4);
+        assert.equal(await bcryptVerify(longPassword, legacyHash, {key: "pepper", preHash: false}), true);
+        assert.equal(await bcryptVerify(longPassword, await bcryptHash(longPassword, {strength: 4})), true);
+    });
 });
 
 
@@ -404,7 +457,7 @@ describe("readJsonFile / writeJsonFile (async)", () => {
     it("readJsonFile strips a leading BOM", async () => {
         const file = tmpPath("bom") + ".json";
         await fsp.mkdir(path.dirname(file), {recursive: true});
-        await fsp.writeFile(file, "﻿{\"a\":1}");
+        await fsp.writeFile(file, String.fromCharCode(0xFEFF) + "{\"a\":1}");
         assert.deepEqual(await readJsonFile(file), {a: 1});
     });
 
@@ -424,6 +477,17 @@ describe("readJsonFile / writeJsonFile (async)", () => {
         await writeJsonFile(file, {a: 1}, {space: 2});
         assert.equal(await fsp.readFile(file, "utf8"), "{\n  \"a\": 1\n}");
     });
+
+    it("writeJsonFile rejects instead of throwing for values JSON cannot hold", async () => {
+        const file = tmpPath("unserializable") + ".json";
+        const circularValue = {};
+        circularValue.self = circularValue;
+        const writePromise = writeJsonFile(file, circularValue);
+        assert.ok(writePromise instanceof Promise);
+        await assert.rejects(writePromise, TypeError);
+        await assert.rejects(writeJsonFile(file, undefined), /cannot be serialized/);
+        assert.equal(fs.existsSync(file), false);
+    });
 });
 
 
@@ -442,11 +506,15 @@ describe("readJsonFileSync / writeJsonFileSync", () => {
         const file = tmpPath("sync-options") + ".json";
         writeJsonFileSync(file, {x: "y"}, {space: "\t"});
         assert.equal(fs.readFileSync(file, "utf8"), "{\n\t\"x\": \"y\"\n}");
-        fs.writeFileSync(file, "﻿[1]");
+        fs.writeFileSync(file, String.fromCharCode(0xFEFF) + "[1]");
         assert.deepEqual(readJsonFileSync(file), [1]);
         fs.writeFileSync(file, "{broken");
         assert.throws(() => readJsonFileSync(file), SyntaxError);
         assert.equal(readJsonFileSync(file, null), null);
+    });
+
+    it("writeJsonFileSync throws a clear TypeError for undefined", () => {
+        assert.throws(() => writeJsonFileSync(tmpPath("sync-undefined") + ".json", undefined), /cannot be serialized/);
     });
 });
 
@@ -479,6 +547,29 @@ describe("clearDir", () => {
         const dir = tmpPath("clean-create");
         await clearDir(dir);
         assert.ok(fs.existsSync(dir));
+    });
+
+    it("empties a symlinked directory in place and keeps the link and its mode", async (t) => {
+        if (process.platform === "win32") return t.skip("POSIX modes and symlinks");
+        const dir = tmpPath("clean-in-place");
+        const target = path.join(dir, "target");
+        const link = path.join(dir, "link");
+        await fsp.mkdir(path.join(target, "nested"), {recursive: true});
+        await fsp.writeFile(path.join(target, "a.txt"), "hello");
+        await fsp.chmod(target, 0o700);
+        await fsp.symlink(target, link);
+        await clearDir(link);
+        assert.ok((await fsp.lstat(link)).isSymbolicLink());
+        assert.deepEqual(await fsp.readdir(target), []);
+        assert.equal((await fsp.stat(target)).mode & 0o777, 0o700);
+    });
+
+    it("rejects a path that is a file instead of replacing it", async () => {
+        const file = tmpPath("clean-file") + ".txt";
+        await fsp.mkdir(path.dirname(file), {recursive: true});
+        await fsp.writeFile(file, "keep me");
+        await assert.rejects(clearDir(file), {code: "ENOTDIR"});
+        assert.equal(await fsp.readFile(file, "utf8"), "keep me");
     });
 });
 

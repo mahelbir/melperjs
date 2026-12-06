@@ -9,20 +9,28 @@ export async function forever(task, delayMs, {onError = null, onFinally = null} 
     const update = (value) => {
         if (isPositiveNumber(value)) delayMs = value;
     };
+    const runOnFinally = async () => {
+        if (!onFinally) return;
+        try {
+            update(await onFinally());
+        } catch {
+        }
+    };
 
     while (true) {
         try {
             update(await task());
         } catch (error) {
-            if (onError) update(await onError(error));
-        } finally {
-            if (onFinally) {
+            if (onError) {
                 try {
-                    update(await onFinally());
-                } catch {
+                    update(await onError(error));
+                } catch (onErrorFailure) {
+                    await runOnFinally();
+                    throw onErrorFailure;
                 }
             }
-            await delay(delayMs);
         }
+        await runOnFinally();
+        await delay(delayMs);
     }
 }

@@ -12,14 +12,15 @@ import {replaceCharactersMiddle} from "../helpers/general.js";
  */
 export function limitString(string, limit = 35, {omission = "...", position = "end"} = {}) {
     const text = castString(string);
+    const maxLength = limit > 0 ? limit : 0;
     if (position !== "start" && position !== "middle") {
-        return truncate(text, {length: limit, omission});
+        return truncate(text, {length: maxLength, omission});
     }
     const characters = Array.from(text);
-    if (characters.length <= limit) {
+    if (characters.length <= maxLength) {
         return text;
     }
-    const keptLength = Math.max(0, limit - Array.from(omission).length);
+    const keptLength = Math.max(0, maxLength - Array.from(omission).length);
     const keptStartLength = position === "middle" ? Math.ceil(keptLength / 2) : 0;
     return replaceCharactersMiddle(characters, keptStartLength, keptLength - keptStartLength, omission);
 }

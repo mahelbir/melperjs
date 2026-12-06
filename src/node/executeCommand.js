@@ -1,7 +1,7 @@
-import {execAsync} from "../helpers/node.js";
+import {COMMAND_MAX_BUFFER, execAsync} from "../helpers/node.js";
 
 export async function executeCommand(command, {throwOnNonZeroExitCode = true} = {}) {
-    const execution = execAsync(command);
+    const execution = execAsync(command, {maxBuffer: COMMAND_MAX_BUFFER});
     const buildCommandResult = ({stdout, stderr}) => ({
         pid: execution.child.pid,
         exitCode: execution.child.exitCode,

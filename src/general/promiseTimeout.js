@@ -1,7 +1,9 @@
-export function promiseTimeout(promise, timeoutMs) {
-    let timer;
-    const timeout = new Promise((_, reject) => {
-        timer = setTimeout(() => reject(new Error(`Promise timed out after ${timeoutMs}ms`)), timeoutMs);
-    });
-    return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+import {withTimeout} from "es-toolkit/promise";
+import {isPositiveNumber} from "./isPositiveNumber.js";
+
+export async function promiseTimeout(promise, timeoutMs) {
+    if (!isPositiveNumber(timeoutMs)) {
+        throw new RangeError(`timeoutMs must be a positive number, got ${timeoutMs}`);
+    }
+    return withTimeout(() => Promise.resolve(promise), timeoutMs);
 }

@@ -1,6 +1,7 @@
 import {describe, it} from "node:test";
 import assert from "node:assert/strict";
 import {delay} from "es-toolkit/promise";
+import {TimeoutError} from "es-toolkit/error";
 
 import {
     CONSTANTS,
@@ -59,6 +60,10 @@ describe("CONSTANTS", () => {
         assert.equal(CONSTANTS.INT32_MIN, -2147483648);
         assert.equal(CONSTANTS.INT32_MAX, 2147483647);
     });
+
+    it("is frozen", () => {
+        assert.ok(Object.isFrozen(CONSTANTS));
+    });
 });
 
 
@@ -96,6 +101,11 @@ describe("Exception", () => {
         assert.equal(constructedError.message, "constructed");
         assert.ok(!(new Error("x") instanceof Exception));
     });
+
+    it("keeps a response object without own keys", () => {
+        const response = new Response("body", {status: 503});
+        assert.strictEqual(Exception("x", {response}).response, response);
+    });
 });
 
 
@@ -104,6 +114,26 @@ describe("forever", () => {
         await assert.rejects(forever(async () => {}, 0), /positive number/);
         await assert.rejects(forever(async () => {}, -1), /positive number/);
         await assert.rejects(forever(async () => {}, null), /positive number/);
+    });
+
+    it("stops without waiting the delay when onError throws, after running onFinally", async () => {
+        let onFinallyCount = 0;
+        const start = Date.now();
+        await assert.rejects(
+            forever(async () => {
+                throw new Error("task");
+            }, 10_000, {
+                onError: () => {
+                    throw new Error("stop");
+                },
+                onFinally: () => {
+                    onFinallyCount++;
+                }
+            }),
+            /stop/
+        );
+        assert.equal(onFinallyCount, 1);
+        assert.ok(Date.now() - start < 1000);
     });
 });
 
@@ -129,6 +159,19 @@ describe("promiseTimeout / promiseSilent", () => {
 
     it("promiseSilent swallows rejections", async () => {
         await promiseSilent(Promise.reject(new Error("ignored")));
+    });
+
+    it("promiseTimeout rejects with es-toolkit's TimeoutError and validates timeoutMs", async () => {
+        await assert.rejects(promiseTimeout(delay(200), 20), TimeoutError);
+        await assert.rejects(promiseTimeout(Promise.resolve(1), undefined), RangeError);
+        await assert.rejects(promiseTimeout(Promise.resolve(1), 0), RangeError);
+        assert.equal(await promiseTimeout(5, 50), 5);
+    });
+
+    it("promiseSilent returns a promise for non-promise and nullish input", async () => {
+        assert.equal(await promiseSilent(5), undefined);
+        assert.equal(await promiseSilent(undefined), undefined);
+        assert.ok(promiseSilent(null) instanceof Promise);
     });
 });
 
@@ -196,6 +239,20 @@ describe("retry", () => {
         );
         assert.ok(Date.now() - start < 200, "abort should cut the delay short");
     });
+
+    it("rejects a maxAttempts that is not a positive integer or Infinity", async () => {
+        for (const maxAttempts of [0, -1, NaN, 1.5]) {
+            await assert.rejects(retry(async () => "ok", {maxAttempts}), RangeError);
+        }
+        assert.equal(await retry(async () => "ok", {maxAttempts: Infinity}), "ok");
+    });
+
+    it("rejects with the signal's reason when aborted", async () => {
+        const controller = new AbortController();
+        const reason = new Error("stopped by caller");
+        controller.abort(reason);
+        await assert.rejects(retry(async () => "ok", {signal: controller.signal}), (error) => error === reason);
+    });
 });
 
 
@@ -221,6 +278,11 @@ describe("splitTrim", () => {
     it("accepts a custom separator", () => {
         assert.deepEqual(splitTrim("a, b,  ,c", ","), ["a", "b", "c"]);
     });
+
+    it("splits on a lone carriage return and returns an empty array for nullish input", () => {
+        assert.deepEqual(splitTrim("a\rb\r\nc\nd"), ["a", "b", "c", "d"]);
+        assert.deepEqual(splitTrim(null), []);
+    });
 });
 
 
@@ -236,6 +298,15 @@ describe("isBlank", () => {
         assert.equal(isBlank({}), true);
         assert.equal(isBlank("x"), false);
         assert.equal(isBlank([1]), false);
+    });
+
+    it("treats BigInt like a number and functions, symbols, dates and errors as present", () => {
+        assert.equal(isBlank(0n), true);
+        assert.equal(isBlank(5n), false);
+        assert.equal(isBlank(() => {}), false);
+        assert.equal(isBlank(Symbol("s")), false);
+        assert.equal(isBlank(new Date()), false);
+        assert.equal(isBlank(new Error("x")), false);
     });
 });
 
@@ -344,6 +415,18 @@ describe("coerceObjectNumbers / coerceObjectIntegers / coerceObjectStrings", () 
         assert.equal(obj.a, 1);
         assert.strictEqual(obj.self, obj);
     });
+
+    it("leaves unchanged values alone and rejects non-object input", () => {
+        assert.deepEqual(coerceObjectStrings(Object.freeze({a: "x"})), {a: "x"});
+        assert.throws(() => coerceObjectNumbers(null), TypeError);
+        assert.throws(() => coerceObjectNumbers("1"), TypeError);
+    });
+
+    it("keeps integers beyond the safe range and non-finite numbers as strings", () => {
+        const bigId = "9007199254740993";
+        assert.deepEqual(coerceObjectNumbers({id: bigId, huge: "1e999", safe: "42"}), {id: bigId, huge: "1e999", safe: 42});
+        assert.deepEqual(coerceObjectIntegers({id: bigId, safe: "-7"}), {id: bigId, safe: -7});
+    });
 });
 
 
@@ -373,6 +456,12 @@ describe("findNodeByKey", () => {
         tree.a.back = tree;
         assert.equal(findNodeByKey(tree, "missing"), null);
     });
+
+    it("compares expectedValue with Object.is, so NaN matches NaN", () => {
+        const tree = {a: {score: NaN}};
+        assert.strictEqual(findNodeByKey(tree, "score", NaN), tree.a);
+        assert.equal(findNodeByKey({a: {zero: 0}}, "zero", -0), null);
+    });
 });
 
 
@@ -385,6 +474,11 @@ describe("waitForProperty", () => {
 
     it("rejects on timeout", async () => {
         await assert.rejects(waitForProperty({}, "never", 50, 10), /did not appear/);
+    });
+
+    it("rejects a timeoutMs that is not a positive number instead of polling forever", async () => {
+        await assert.rejects(waitForProperty({}, "never", undefined, 10), RangeError);
+        await assert.rejects(waitForProperty({}, "never", NaN, 10), RangeError);
     });
 });
 
@@ -560,30 +654,32 @@ describe("unwrapDefault", () => {
         assert.strictEqual(unwrapDefault(input), input);
     });
 
-    it("peels a single and a nested default", () => {
+    it("leaves a plain object with a default property untouched", () => {
+        const palette = {default: "blue", dark: "black"};
+        assert.strictEqual(unwrapDefault(palette), palette);
+    });
+
+    it("peels a single and a nested __esModule default", () => {
         const inner = {a: 1};
-        assert.strictEqual(unwrapDefault({default: inner}), inner);
-        assert.strictEqual(unwrapDefault({default: {default: {default: inner}}}), inner);
+        assert.strictEqual(unwrapDefault({__esModule: true, default: inner}), inner);
+        assert.strictEqual(unwrapDefault({__esModule: true, default: {__esModule: true, default: inner}}), inner);
+        assert.deepEqual(unwrapDefault({__esModule: true, default: {default: inner}}), {default: inner});
     });
 
-    it("stops at a non-object default", () => {
-        assert.equal(unwrapDefault({default: {default: 42}}), 42);
-        assert.equal(unwrapDefault({default: null}), null);
+    it("unwraps a real module namespace", async () => {
+        const pathNamespace = await import("node:path");
+        assert.strictEqual(unwrapDefault(pathNamespace), pathNamespace.default);
     });
 
-    it("unwraps a function export", () => {
+    it("stops at a non-object default and unwraps a function export", () => {
         const fn = () => 1;
-        assert.strictEqual(unwrapDefault({default: {default: fn}}), fn);
-    });
-
-    it("stops on a self-referencing default instead of looping forever", () => {
-        const mod = {};
-        mod.default = mod;
-        assert.strictEqual(unwrapDefault(mod), mod);
+        assert.equal(unwrapDefault({__esModule: true, default: 42}), 42);
+        assert.equal(unwrapDefault({__esModule: true, default: null}), null);
+        assert.strictEqual(unwrapDefault({__esModule: true, default: fn}), fn);
     });
 
     it("stops on a circular default chain instead of looping forever", () => {
-        const a = {}, b = {};
+        const a = {__esModule: true}, b = {__esModule: true};
         a.default = b;
         b.default = a;
         assert.strictEqual(unwrapDefault(a), a);
@@ -636,6 +732,11 @@ describe("castString", () => {
         assert.equal(castString(new Set([1, 2])), "[1,2]");
         assert.equal(castString({a: 1n, nested: new Map([["b", new Set(["c"])]])}), '{"a":"1","nested":{"b":["c"]}}');
     });
+
+    it("converts errors and regular expressions with String()", () => {
+        assert.equal(castString(new TypeError("bad input")), "TypeError: bad input");
+        assert.equal(castString(/a+b/gi), "/a+b/gi");
+    });
 });
 
 
@@ -684,6 +785,13 @@ describe("limitString", () => {
 
     it("counts an emoji as one character when it cuts the middle", () => {
         assert.equal(limitString("🙂🙂🙂🙂🙂🙂", 5, {omission: "…", position: "middle"}), "🙂🙂…🙂🙂");
+    });
+
+    it("treats a NaN or negative limit as zero at every position", () => {
+        for (const position of ["start", "middle", "end"]) {
+            assert.equal(limitString("abcdefgh", NaN, {position}), "...");
+            assert.equal(limitString("abcdefgh", -5, {position}), "...");
+        }
     });
 });
 
@@ -734,6 +842,14 @@ describe("maskString", () => {
     it("counts an emoji as one character", () => {
         assert.equal(maskString("🙂🙂🙂🙂", 0, 2), "***🙂🙂");
     });
+
+    it("clamps negative, fractional and out-of-range lengths and ratios", () => {
+        assert.equal(maskString("abcdefgh", -2, 2), "***gh");
+        assert.equal(maskString("abcdefgh", 2.7, 0), "ab***");
+        assert.equal(maskString("abcdefgh", 2, 2, {keptRatio: -1}), "***");
+        assert.equal(maskString("abcdefgh", 4, 4, {keptRatio: 5, maskLength: 0}), "abcdefgh");
+        assert.equal(maskString("abcdefgh", NaN, NaN), "***");
+    });
 });
 
 
@@ -752,6 +868,12 @@ describe("shuffleString", () => {
         const shuffled = shuffleString(input);
         assert.equal(shuffled.length, input.length);
         assert.deepEqual(shuffled.split("").sort(), input.split("").sort());
+    });
+
+    it("keeps emoji whole and returns an empty string for nullish input", () => {
+        assert.deepEqual(Array.from(shuffleString("🙂🎉👍")).sort(), ["🙂", "🎉", "👍"].sort());
+        assert.equal(shuffleString(null), "");
+        assert.equal(shuffleString(undefined), "");
     });
 });
 
@@ -814,8 +936,14 @@ describe("randomInteger", () => {
     });
 
     it("throws on invalid input", () => {
-        assert.throws(() => randomInteger("a", 10), /numerical/);
-        assert.throws(() => randomInteger(5, 5), /greater than min/);
+        assert.throws(() => randomInteger("a", 10), TypeError);
+        assert.throws(() => randomInteger(5, 5), RangeError);
+    });
+
+    it("rejects NaN, Infinity and fractional bounds like crypto.randomInt", () => {
+        assert.throws(() => randomInteger(NaN, 5), TypeError);
+        assert.throws(() => randomInteger(0, Infinity), TypeError);
+        assert.throws(() => randomInteger(1.5, 4.7), TypeError);
     });
 });
 
@@ -840,6 +968,15 @@ describe("randomWeighted", () => {
         const seen = new Set();
         for (let i = 0; i < 200 && seen.size < 3; i++) seen.add(randomWeighted(dict));
         assert.equal(seen.size, 3);
+    });
+
+    it("picks fractional weights in proportion and rejects a total that is not positive and finite", () => {
+        const pickCounts = {a: 0, b: 0};
+        for (let i = 0; i < 2000; i++) pickCounts[randomWeighted({a: 0.3, b: 0.7})]++;
+        assert.ok(pickCounts.a > 400 && pickCounts.a < 800);
+        assert.throws(() => randomWeighted({a: 0, b: 0}), RangeError);
+        assert.throws(() => randomWeighted({a: Infinity}), RangeError);
+        assert.throws(() => randomWeighted({a: "1"}), RangeError);
     });
 });
 
@@ -919,6 +1056,16 @@ describe("hexFromSeed", () => {
 
     it("produces different output for different seeds", () => {
         assert.notEqual(hexFromSeed("a", 8), hexFromSeed("b", 8));
+        assert.notEqual(hexFromSeed({a: 1}, 8), hexFromSeed({b: 2}, 8));
+    });
+
+    it("rejects a length that is not a non-negative safe integer", () => {
+        for (const length of [2.5, -1, NaN, undefined, "8"]) {
+            assert.throws(() => hexFromSeed("a", length), RangeError);
+            assert.throws(() => randomHex(length), RangeError);
+            assert.throws(() => randomString(length), RangeError);
+        }
+        assert.equal(randomHex(0), "");
     });
 });
 
@@ -951,30 +1098,40 @@ describe("fnv1a", () => {
         assert.equal(fnv1a(null), fnv1a(""));
         assert.equal(fnv1a({a: 1}), fnv1a('{"a":1}'));
     });
-
-    it("returns a base-36 string", () => {
-        assert.match(fnv1a("melperjs"), /^[0-9a-z]+$/);
-    });
 });
 
 
 describe("cookiesFromResponse / cookiesToHeader / cookiesFromHeader", () => {
     it("cookiesFromResponse parses set-cookie headers into a flat name/value map", () => {
         const res = {headers: {"set-cookie": ["a=1; Path=/", "b=2; Path=/"]}};
-        assert.deepEqual(cookiesFromResponse(res), {a: "1", b: "2"});
+        assert.deepEqual({...cookiesFromResponse(res)}, {a: "1", b: "2"});
     });
 
     it("cookiesFromResponse decodes values when decodeValues is true", () => {
         const res = {headers: {"set-cookie": ["a=hello%20world; Path=/"]}};
-        assert.deepEqual(cookiesFromResponse(res), {a: "hello%20world"});
-        assert.deepEqual(cookiesFromResponse(res, {decodeValues: true}), {a: "hello world"});
+        assert.deepEqual({...cookiesFromResponse(res)}, {a: "hello%20world"});
+        assert.deepEqual({...cookiesFromResponse(res, {decodeValues: true})}, {a: "hello world"});
+    });
+
+    it("cookiesFromResponse keeps the last duplicate, as a browser applies Set-Cookie in order", () => {
+        const res = {headers: {"set-cookie": ["session=; Max-Age=0", "session=new"]}};
+        const responseCookies = cookiesFromResponse(res);
+        assert.deepEqual({...responseCookies}, {session: "new"});
+        assert.equal(Object.getPrototypeOf(responseCookies), null);
+    });
+
+    it("cookiesFromHeader keeps the first duplicate and a __proto__ cookie", () => {
+        const headerCookies = cookiesFromHeader("a=1; a=2; __proto__=x");
+        assert.equal(headerCookies.a, "1");
+        assert.equal(Object.getPrototypeOf(headerCookies), null);
+        assert.equal(headerCookies["__proto__"], "x");
     });
 
     it("cookiesFromResponse logs nothing for malformed cookie attributes", (t) => {
         const consoleWarn = t.mock.method(console, "warn", () => {});
         const consoleError = t.mock.method(console, "error", () => {});
         const res = {headers: {"set-cookie": ["a=1; Expires=Wed, 21 Oct 2026 07:28:00 PST", "b=2; Max-Age=abc"]}};
-        assert.deepEqual(cookiesFromResponse(res), {a: "1", b: "2"});
+        assert.deepEqual({...cookiesFromResponse(res)}, {a: "1", b: "2"});
         assert.equal(consoleWarn.mock.callCount(), 0);
         assert.equal(consoleError.mock.callCount(), 0);
     });
@@ -989,17 +1146,23 @@ describe("cookiesFromResponse / cookiesToHeader / cookiesFromHeader", () => {
         assert.equal(cookiesToHeader(null), "");
     });
 
+    it("cookiesToHeader sends back what cookiesFromResponse read, spaces and non-ASCII letters included", () => {
+        const res = {headers: {"set-cookie": ["greeting=hello%20world", "city=İstanbul"]}};
+        assert.equal(cookiesToHeader(cookiesFromResponse(res, {decodeValues: true})), "greeting=hello world; city=İstanbul");
+        assert.equal(cookiesToHeader({session: "abc=123", count: 5}), "session=abc=123; count=5");
+    });
+
     it("cookiesFromHeader parses a cookie header into an object", () => {
-        assert.deepEqual(cookiesFromHeader("a=1; b=2; c="), {a: "1", b: "2", c: ""});
+        assert.deepEqual({...cookiesFromHeader("a=1; b=2; c=")}, {a: "1", b: "2", c: ""});
     });
 
     it("cookiesFromHeader returns an empty object for empty input", () => {
-        assert.deepEqual(cookiesFromHeader(""), {});
-        assert.deepEqual(cookiesFromHeader(null), {});
+        assert.deepEqual({...cookiesFromHeader("")}, {});
+        assert.deepEqual({...cookiesFromHeader(null)}, {});
     });
 
     it("cookiesFromHeader keeps '=' inside values", () => {
-        assert.deepEqual(cookiesFromHeader("token=a=b=c"), {token: "a=b=c"});
+        assert.deepEqual({...cookiesFromHeader("token=a=b=c")}, {token: "a=b=c"});
     });
 });
 
@@ -1044,6 +1207,13 @@ describe("getResponseError", () => {
     it("respects the limit parameter", () => {
         const long = "x".repeat(200);
         assert.equal(getResponseError(new Error(long), 10).length, 10);
+    });
+
+    it("serializes object bodies, trims before cutting and accepts non-Error throwables", () => {
+        assert.equal(getResponseError({response: {status: 400, data: {error: "bad"}}}), "400|{\"error\":\"bad\"}");
+        assert.equal(getResponseError(new Error("   " + "x".repeat(20)), 10), "xxxxxxx...");
+        assert.equal(getResponseError("boom"), "boom");
+        assert.equal(getResponseError(null), "");
     });
 });
 

@@ -1,3 +1,5 @@
+import {castString} from "./castString.js";
+
 export function splitTrim(string, separator = null) {
-    return string.split(separator ?? /\r?\n/).map(segment => segment.trim()).filter(Boolean);
+    return castString(string).split(separator ?? /\r\n|\r|\n/).map(segment => segment.trim()).filter(Boolean);
 }
