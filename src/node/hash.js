@@ -1,5 +1,6 @@
 import {digest} from "../helpers/node.js";
 
-export function hash(algorithm, hashInput) {
-    return digest(algorithm, hashInput);
+// For versioning, a length of 10 is recommended.
+export function hash(algorithm, hashInput, length = undefined) {
+    return digest(algorithm, hashInput).slice(0, length);
 }

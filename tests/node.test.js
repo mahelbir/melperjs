@@ -292,6 +292,12 @@ describe("hash / md5 / sha256", () => {
         assert.equal(digest.length, 64);
         assert.match(digest, /^[0-9a-f]{64}$/);
     });
+
+    it("keeps the leading length characters when length is given", () => {
+        assert.equal(hash("sha1", "abc", 7), hash("sha1", "abc").slice(0, 7));
+        assert.equal(md5("hello", 10), "5d41402abc");
+        assert.equal(sha256("hello", 10), sha256("hello").slice(0, 10));
+    });
 });
 
 
