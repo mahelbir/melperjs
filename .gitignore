@@ -278,3 +278,6 @@ vite.config.ts.timestamp-*
 !**/*.defaults
 
 # ignore-files: project
+
+# ignore-files: guard
+**/.reference

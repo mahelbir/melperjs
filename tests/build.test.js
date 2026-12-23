@@ -17,7 +17,7 @@ for (const mod of MODULES) {
     const srcPath = path.join(ROOT, mod.src);
 
     const buildAvailable = existsSync(esmPath) && existsSync(cjsPath);
-    const skipReason = buildAvailable ? false : "build artifacts missing — run `npm run build` first";
+    const skipReason = buildAvailable ? false : "build artifacts missing — run `pnpm run build` first";
 
     const src = await import(srcPath);
     const esm = buildAvailable ? await import(esmPath) : null;

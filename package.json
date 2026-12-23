@@ -1,6 +1,7 @@
 {
   "name": "melperjs",
   "version": "18.1.0",
+  "packageManager": "pnpm@12.25.1",
   "description": "Utility library for the browser and Node.js",
   "keywords": [
     "utilities",
@@ -41,17 +42,16 @@
   "scripts": {
     "build": "tsdown",
     "test": "node --test",
-    "prepublishOnly": "npm run build && npm test",
-    "relock": "rm -rf node_modules package-lock.json && NODE_ENV= npm install --include=dev --include=optional"
+    "prepublishOnly": "pnpm run build && pnpm test"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
-    "es-toolkit": "^1.53.2",
-    "set-cookie-parser": "^4.0.0",
+    "es-toolkit": "^1.54.0",
+    "set-cookie-parser": "^4.1.1",
     "xss": "^1.0.17"
   },
   "devDependencies": {
-    "tsdown": "^0.23.8"
+    "tsdown": "^0.23.12"
   },
   "publishConfig": {
     "access": "public"
