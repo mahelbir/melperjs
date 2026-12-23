@@ -1,16 +1,15 @@
 import {normalizeProxy} from "./normalizeProxy.js";
+import {randomElement} from "./randomElement.js";
 import {randomHex} from "./randomHex.js";
-import {randomInteger} from "./randomInteger.js";
 import {hexFromSeed} from "./hexFromSeed.js";
 import {splitTrim} from "./splitTrim.js";
 
-export function proxyValue(rawProxy, replacements = {}) {
-    const list = splitTrim(rawProxy || "");
-    if (list.length === 0) return null;
-    const picked = list[randomInteger(0, list.length)];
-
-    let proxyUrl = normalizeProxy(picked);
-    if (!proxyUrl) return null;
+export function proxyValue(rawProxy, replacements = {}, {throwOnEmpty = false, throwOnUnfilled = false} = {}) {
+    let proxyUrl = normalizeProxy(randomElement(splitTrim(rawProxy || "")));
+    if (!proxyUrl) {
+        if (throwOnEmpty) throw new Error("Proxy list is empty");
+        return null;
+    }
 
     if (proxyUrl.includes("{")) {
         const {SESSION, ...rest} = replacements;
@@ -27,6 +26,8 @@ export function proxyValue(rawProxy, replacements = {}) {
             const replacementText = typeof value === "function" ? value() : String(value);
             proxyUrl = proxyUrl.replaceAll(`{${key}}`, () => replacementText);
         }
+        const unfilledPlaceholder = throwOnUnfilled && proxyUrl.match(/\{[^{}]*\}/)?.[0];
+        if (unfilledPlaceholder) throw new Error(`Proxy placeholder ${unfilledPlaceholder} is not filled`);
     }
 
     return proxyUrl;

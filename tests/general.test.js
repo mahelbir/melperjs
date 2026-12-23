@@ -1723,4 +1723,32 @@ describe("proxyValue", () => {
         assert.equal(sessionCallCount, 1);
         assert.equal(zoneCallCount, 1);
     });
+
+    it("throws on an empty list only when throwOnEmpty is on", () => {
+        for (const emptyProxy of ["", " \r\n ", null, undefined]) {
+            assert.equal(proxyValue(emptyProxy, {}, {throwOnUnfilled: true}), null);
+            assert.throws(() => proxyValue(emptyProxy, {}, {throwOnEmpty: true}), {name: "Error", message: "Proxy list is empty"});
+        }
+        assert.equal(proxyValue("1.2.3.4:8080", {}, {throwOnEmpty: true}), "http://1.2.3.4:8080");
+    });
+
+    it("throws on an unfilled placeholder only when throwOnUnfilled is on", () => {
+        for (const placeholder of ["{COUNTRY}", "{}", "{a-b}", "{ A }"]) {
+            const pool = `1.2.3.4:8080:user-${placeholder}:pass`;
+            assert.equal(proxyValue(pool, {}, {throwOnEmpty: true}), `http://user-${placeholder}:pass@1.2.3.4:8080`);
+            assert.throws(
+                () => proxyValue(pool, {ZONE: "us"}, {throwOnUnfilled: true}),
+                {name: "Error", message: `Proxy placeholder ${placeholder} is not filled`}
+            );
+        }
+    });
+
+    it("accepts filled placeholders and the built-in SESSION with throwOnUnfilled on", () => {
+        const pool = "1.2.3.4:8080:user-{SESSION}-{COUNTRY}:pass";
+        assert.match(
+            proxyValue(pool, {COUNTRY: "tr"}, {throwOnUnfilled: true}),
+            /^http:\/\/user-[0-9a-f]{8}-tr:pass@1\.2\.3\.4:8080$/
+        );
+        assert.equal(proxyValue("1.2.3.4:8080", undefined, {throwOnUnfilled: true}), "http://1.2.3.4:8080");
+    });
 });

@@ -446,7 +446,7 @@ Normalizes `proxy` with `normalizeProxy`, then splits it into structured fields.
   - `protocol` (String): Default protocol when none is present in the input.
 - **Returns:** `{protocol, host, port?, auth?: {username, password}}`, or `null` for empty input; an IPv6 `host` comes without brackets and `port` is left out when the input has no numeric port.
 
-### proxyValue(rawProxy, replacements = {})
+### proxyValue(rawProxy, replacements = {}, {throwOnEmpty = false, throwOnUnfilled = false} = {})
 
 Picks a random proxy from a newline-separated list, normalizes it, and applies placeholder substitution.
 
@@ -456,4 +456,7 @@ Picks a random proxy from a newline-separated list, normalizes it, and applies p
     - If `SESSION` is not provided, it is autofilled with a non-secure `randomHex(8)`.
     - If `SESSION` is a function, the function is called per invocation.
     - Any other `SESSION` value is a seed, replaced via `hexFromSeed(String(SESSION), 8)` (deterministic).
-- **Returns:** Final proxy URL string, or `null` if the list is empty.
+  - `options.throwOnEmpty` (Boolean): Throw when the list is empty instead of returning `null`. Default `false`.
+  - `options.throwOnUnfilled` (Boolean): Throw when a `{...}` placeholder is left in the final URL instead of keeping it as is. Default `false`.
+- **Returns:** Final proxy URL string, or `null` if the list is empty and `throwOnEmpty` is `false`.
+- **Throws:** `Error` when the list is empty and `throwOnEmpty` is `true`, or when a placeholder is left unfilled and `throwOnUnfilled` is `true`; the message names the placeholder.
