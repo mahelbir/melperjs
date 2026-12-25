@@ -9,6 +9,7 @@ const config: UserConfig = defineConfig({
     unbundle: true,
     dts: true,
     clean: true,
+    outputOptions: {strict: true},
 });
 
 export default config;

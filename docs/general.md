@@ -305,7 +305,7 @@ Converts the numeric string values in an object, such as `"1.5"`, `"-3"` or `"1e
 - **Parameters:**
   - `object` (Object|Array): Object to coerce in place; nested plain objects and arrays are walked too, and circular references are visited once.
 - **Returns:** The same `object`; non-string values, partly numeric strings such as `"12abc"` or `"1,000"`, strings whose number would not be finite, and integers beyond `Number.MAX_SAFE_INTEGER` stay unchanged.
-- **Throws:** `TypeError` when `object` is not an object or array.
+- **Throws:** `TypeError` when `object` is not an object or array, or when a value to convert is read-only, as in a frozen object.
 
 ### coerceObjectIntegers(object)
 
@@ -314,7 +314,7 @@ Converts the whole-integer string values in an object, such as `"002"` or `"-7"`
 - **Parameters:**
   - `object` (Object|Array): Object to coerce in place; nested plain objects and arrays are walked too, and circular references are visited once.
 - **Returns:** The same `object`; integers beyond `Number.MAX_SAFE_INTEGER` and all other values stay unchanged.
-- **Throws:** `TypeError` when `object` is not an object or array.
+- **Throws:** `TypeError` when `object` is not an object or array, or when a value to convert is read-only, as in a frozen object.
 
 ### coerceObjectStrings(object)
 
@@ -323,7 +323,7 @@ Converts every value in an object to a string with `castString`.
 - **Parameters:**
   - `object` (Object|Array): Object to coerce in place; nested plain objects and arrays are walked too, and circular references are visited once.
 - **Returns:** The same `object`; `null` and `undefined` become `""`, and other objects such as a `Date` are serialized as one value.
-- **Throws:** `TypeError` when `object` is not an object or array.
+- **Throws:** `TypeError` when `object` is not an object or array, or when a value to convert is read-only, as in a frozen object.
 
 ### findNodeByKey(node, key, expectedValue)
 

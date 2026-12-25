@@ -52,5 +52,16 @@ for (const mod of MODULES) {
             assert.ok(existsSync(path.join(ROOT, mod.esmDeclaration)), `${mod.esmDeclaration} is missing`);
             assert.ok(existsSync(path.join(ROOT, mod.cjsDeclaration)), `${mod.cjsDeclaration} is missing`);
         });
+
+        if (mod.name === "general") {
+            test("ESM and CJS both throw when a write hits a frozen object", {skip: skipReason}, () => {
+                for (const build of [esm, cjs]) {
+                    for (const coerceObject of [build.coerceObjectNumbers, build.coerceObjectIntegers, build.coerceObjectStrings]) {
+                        const frozenObject = Object.freeze({a: "1", b: 2});
+                        assert.throws(() => coerceObject(frozenObject), /^TypeError: Cannot assign to read only property/);
+                    }
+                }
+            });
+        }
     });
 }
