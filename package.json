@@ -1,6 +1,6 @@
 {
   "name": "melperjs",
-  "version": "18.1.0",
+  "version": "19.0.0",
   "packageManager": "pnpm@12.25.1",
   "description": "Utility library for the browser and Node.js",
   "keywords": [
