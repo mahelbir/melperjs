@@ -11,7 +11,7 @@ declare class Exception extends Error {
 }
 
 function Exception(message: string, {response = {}, name = null, cause = undefined}: ExceptionOptions = {}): Exception {
-    const error = Reflect.construct(Error, cause === undefined ? [message] : [message, {cause}], Exception) as Exception;
+    const error = Reflect.construct(Error, cause === undefined ? [message] : [message, {cause}], new.target ?? Exception) as Exception;
     error.name = name || "Exception";
     error.response = response ?? {};
     return error;

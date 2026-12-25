@@ -24,7 +24,7 @@ Builds an `Error` with an extra `response` field and a custom `name`. It works w
   - `options.response` (Any): Payload attached as `error.response` unchanged; `null` and `undefined` become `{}`.
   - `options.name` (String|null): Overrides `error.name`. Defaults to `"Exception"`.
   - `options.cause` (Any): Stored as `error.cause`. Omitted means no `cause` property.
-- **Returns:** `Exception` instance, also an `Error`, with `.response` and `.name` populated.
+- **Returns:** `Exception` instance, also an `Error`, with `.response` and `.name` populated; a class that extends `Exception` gets an instance of that class.
 
 ## Time & Async
 

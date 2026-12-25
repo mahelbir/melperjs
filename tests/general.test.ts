@@ -113,6 +113,24 @@ describe("Exception", () => {
         assert.strictEqual(error.cause, cause);
         assert.equal(Object.hasOwn(Exception("y"), "cause"), false);
     });
+
+    it("gives a derived class its own instance", () => {
+        class HttpException extends Exception {
+            describeStatus() {
+                return `${this.message}: ${this.response.status}`;
+            }
+        }
+        class NotFoundException extends HttpException {}
+
+        const error = new NotFoundException("nope", {response: {status: 404}});
+        for (const ErrorClass of [NotFoundException, HttpException, Exception, Error]) {
+            assert.ok(error instanceof ErrorClass);
+        }
+        assert.strictEqual(error.constructor, NotFoundException);
+        assert.equal(error.describeStatus(), "nope: 404");
+        assert.equal(error.name, "Exception");
+        assert.ok(!(new Exception("x") instanceof HttpException));
+    });
 });
 
 
