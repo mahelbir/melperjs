@@ -131,6 +131,17 @@ describe("Exception", () => {
         assert.equal(error.name, "Exception");
         assert.ok(!(new Exception("x") instanceof HttpException));
     });
+
+    it("inherits the static members of Error", () => {
+        class HttpException extends Exception {}
+
+        for (const ErrorClass of [Exception, HttpException]) {
+            const stackHolder: {stack?: string} = {};
+            ErrorClass.captureStackTrace(stackHolder);
+            assert.equal(typeof stackHolder.stack, "string");
+            assert.equal(ErrorClass.stackTraceLimit, Error.stackTraceLimit);
+        }
+    });
 });
 
 

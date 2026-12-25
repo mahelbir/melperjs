@@ -20,5 +20,6 @@ function Exception(message: string, {response = {}, name = null, cause = undefin
 (Exception as {prototype: Exception}).prototype = Object.create(Error.prototype, {
     constructor: {value: Exception, writable: true, configurable: true}
 });
+Object.setPrototypeOf(Exception, Error);
 
 export {Exception};
