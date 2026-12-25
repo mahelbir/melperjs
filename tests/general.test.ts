@@ -1553,6 +1553,16 @@ describe("normalizeProxy", () => {
         it("4-part: both sides letter-y stays in host-first fallback", () => {
             assert.equal(normalizeProxy("admin:1234:host:8080"), "http://host:8080@admin:1234");
         });
+        it("4-part: an IP host resolves to auth-first even when the user has letters", () => {
+            assert.equal(normalizeProxy("user:1234:1.2.3.4:8080"), "http://user:1234@1.2.3.4:8080");
+            assert.equal(normalizeProxy("user:1234:[2001:db8::1]:8080"), "http://user:1234@[2001:db8::1]:8080");
+            assert.equal(normalizeProxy("1.2.3.4:8080:user:1234"), "http://user:1234@1.2.3.4:8080");
+        });
+        it("5-part: an IP host resolves to auth-first even when the user has letters", (t) => {
+            t.mock.method(Math, "random", () => 0);
+            assert.equal(normalizeProxy("user:1234:1.2.3.4:8000:8010"), "http://user:1234@1.2.3.4:8000");
+            assert.equal(normalizeProxy("user:1234:[2001:db8::1]:8000:8010"), "http://user:1234@[2001:db8::1]:8000");
+        });
         it("4-part: only a password within 1-65535 can be taken for a port", () => {
             assert.equal(normalizeProxy("user:0:host:8080"), "http://user:0@host:8080");
             assert.equal(normalizeProxy("user:1:host:8080"), "http://host:8080@user:1");

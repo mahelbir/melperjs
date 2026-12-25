@@ -26,6 +26,8 @@ export function normalizeProxy(proxy: string | null | undefined, protocol = "htt
         const parts = splitProxyParts(body) as [string, string, string, string] | [string, string, string, string, string];
         const isPort = (segment: string) => /^\d+$/.test(segment) && +segment >= 1 && +segment <= 65535;
         const isHost = (segment: string) => segment.startsWith("[") || segment.includes(".") || /[a-z]/i.test(segment);
+        const isIpHost = (segment: string) => /^(\d{1,3}(\.\d{1,3}){3}|\[[\da-f]*:[\da-f:.]+\])$/i.test(segment);
+        const isAuthFirst = () => isIpHost(parts[2]) ? !isIpHost(parts[0]) : isHost(parts[2]) && !isHost(parts[0]);
         if (parts.length === 4) {
             if (isPort(parts[3]) && !isPort(parts[1])) {
                 // user:pass:host:port
@@ -35,7 +37,7 @@ export function normalizeProxy(proxy: string | null | undefined, protocol = "htt
                 // host:port:user:pass
                 auth = `${parts[2]}:${parts[3]}@`;
                 body = `${parts[0]}:${parts[1]}`;
-            } else if (isHost(parts[2]) && !isHost(parts[0])) {
+            } else if (isAuthFirst()) {
                 // user:pass:host:port (ambiguous; host detected at parts[2])
                 auth = `${parts[0]}:${parts[1]}@`;
                 body = `${parts[2]}:${parts[3]}`;
@@ -53,7 +55,7 @@ export function normalizeProxy(proxy: string | null | undefined, protocol = "htt
                 // host:portStart:portEnd:user:pass
                 auth = `${parts[3]}:${parts[4]}@`;
                 body = `${parts[0]}:${parts[1]}:${parts[2]}`;
-            } else if (isHost(parts[2]) && !isHost(parts[0])) {
+            } else if (isAuthFirst()) {
                 // user:pass:host:portStart:portEnd (ambiguous; host detected at parts[2])
                 auth = `${parts[0]}:${parts[1]}@`;
                 body = `${parts[2]}:${parts[3]}:${parts[4]}`;
