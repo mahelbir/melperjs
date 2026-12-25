@@ -1,5 +1,42 @@
 # Migration Guide
 
+## v18 → v19
+
+No export was removed or renamed, and every v18 call keeps its signature.
+
+### Calls that now throw
+
+- `coerceObjectNumbers`, `coerceObjectIntegers` and `coerceObjectStrings` throw a `TypeError` when a value to convert is read-only, as in a frozen object. This changes only for `require("melperjs")`: the CommonJS build used to skip the value silently, while the ES module build already threw.
+  `coerceObjectNumbers(frozenSettings)` → `coerceObjectNumbers(structuredClone(frozenSettings))`
+
+### Changed behaviour and results
+
+- A class that extends `Exception` now creates instances of itself. `new HttpError("x")` used to return a plain `Exception`, so `error instanceof HttpError` was `false` and the methods of `HttpError` were missing. Branches that check for the derived class now run. `error.name` is still `"Exception"` unless you pass `name`.
+
+### TypeScript
+
+The package now ships type declarations for `melperjs` and `melperjs/node`, in both module formats. Code that compiled against an untyped `melperjs` can report new errors.
+
+- Delete your own `declare module "melperjs"` declaration. TypeScript uses it in place of the shipped types.
+- Delete `// @ts-expect-error` above a `melperjs` import. It now fails as an unused directive.
+- `normalizeProxy`, `parseProxy`, `proxyValue` and `findNodeByKey` can return `null`, and `randomElement`, `randomWeighted` and their `secureRandom*` versions can return `undefined`. Under `strict`, check the result before you use it.
+- `cookiesToHeader` and the `replacements` of `proxyValue` reject an object typed with an `interface`. Use a `type` alias, or spread the object.
+  `cookiesToHeader(session)` → `cookiesToHeader({...session})`
+- The types of `melperjs/node` need `moduleResolution` set to `node16`, `nodenext` or `bundler`.
+
+### New in v19
+
+- `proxyValue` option `throwOnEmpty`: throws when the proxy list is empty instead of returning `null`.
+- `proxyValue` option `throwOnUnfilled`: throws when a `{...}` placeholder is left in the URL.
+- `Exception` inherits the static members of `Error`, such as `Exception.captureStackTrace`.
+- Exported types `ParsedProxy` (`melperjs`) and `CommandResult` (`melperjs/node`).
+
+### Search your code for
+
+- Read-only input in CommonJS code: `coerceObjectNumbers(`, `coerceObjectIntegers(`, `coerceObjectStrings(`
+- Changed results: `extends Exception`
+- Type workarounds: `declare module "melperjs`, `@ts-expect-error`
+
 ## v17 → v18
 
 ### Calls that fail silently
