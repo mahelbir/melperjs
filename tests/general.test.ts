@@ -54,6 +54,9 @@ import {
 import type {ParsedProxy} from "../src/general.ts";
 
 
+const waitForNextTurn = () => new Promise((resolve) => setImmediate(resolve));
+
+
 describe("CONSTANTS", () => {
     it("exposes the expected character sets and int32 limits", () => {
         assert.equal(CONSTANTS.LOWER_CASE, "abcdefghijklmnopqrstuvwxyz");
@@ -170,6 +173,40 @@ describe("forever", () => {
         );
         assert.equal(onFinallyCount, 1);
         assert.ok(Date.now() - start < 1000);
+    });
+
+    it("waits the delay that task, onError or onFinally returns, after async callbacks settle", async (t) => {
+        const startTimer = globalThis.setTimeout;
+        const waitedDelays: number[] = [];
+        t.mock.method(globalThis, "setTimeout", ((callback: () => void, delayMs: number) => {
+            waitedDelays.push(delayMs);
+            return startTimer(callback, 0);
+        }) as never);
+        const fatalError = new Error("fatal");
+        const taskOutcomes = [undefined, 5, new Error("recoverable"), undefined, fatalError];
+        let taskCount = 0;
+        let onFinallySettledCount = 0;
+        await assert.rejects(
+            forever(async () => {
+                const taskOutcome = taskOutcomes[taskCount++];
+                if (taskOutcome instanceof Error) throw taskOutcome;
+                return taskOutcome;
+            }, 100, {
+                onError: async (error) => {
+                    await waitForNextTurn();
+                    if (error === fatalError) throw error;
+                    return 30;
+                },
+                onFinally: async () => {
+                    await waitForNextTurn();
+                    onFinallySettledCount++;
+                    return taskCount === 4 ? 12 : undefined;
+                }
+            }),
+            (error) => error === fatalError
+        );
+        assert.deepEqual(waitedDelays, [100, 5, 30, 12]);
+        assert.equal(onFinallySettledCount, 5);
     });
 });
 
@@ -314,6 +351,35 @@ describe("retry", () => {
         const reason = new Error("stopped by caller");
         controller.abort(reason);
         await assert.rejects(retry(async () => "ok", {signal: controller.signal}), (error) => error === reason);
+    });
+
+    it("runs the task once by default and starts no timer without delayMs", async (t) => {
+        const setTimeoutMock = t.mock.method(globalThis, "setTimeout");
+        let taskCount = 0;
+        const failingTask = async () => {
+            taskCount++;
+            throw new Error("x");
+        };
+        await assert.rejects(retry(failingTask));
+        assert.equal(taskCount, 1);
+        await assert.rejects(retry(failingTask, {maxAttempts: 3}));
+        assert.equal(taskCount, 4);
+        assert.equal(setTimeoutMock.mock.callCount(), 0);
+    });
+
+    it("starts the next attempt after an async onError settles", async () => {
+        const retryEvents: string[] = [];
+        await assert.rejects(retry(async () => {
+            retryEvents.push("task");
+            throw new Error("x");
+        }, {
+            maxAttempts: 2,
+            onError: async () => {
+                await waitForNextTurn();
+                retryEvents.push("onError settled");
+            }
+        }));
+        assert.deepEqual(retryEvents, ["task", "onError settled", "task", "onError settled"]);
     });
 });
 
@@ -857,6 +923,17 @@ describe("limitString", () => {
             assert.equal(limitString("abcdefgh", -5, {position}), "...");
         }
     });
+
+    it("limits to 35 characters by default", () => {
+        assert.equal(limitString("x".repeat(35)), "x".repeat(35));
+        assert.equal(limitString("x".repeat(36)), "x".repeat(32) + "...");
+    });
+
+    it("keeps a string of exactly the limit whole at every position", () => {
+        for (const position of ["start", "middle", "end"] as const) {
+            assert.equal(limitString("abcdef", 6, {position}), "abcdef");
+        }
+    });
 });
 
 describe("maskString", () => {
@@ -973,6 +1050,10 @@ describe("randomString / randomHex", () => {
             if (/[A-Z]/.test(randomString(50, {uppercase: true}))) hasUpper = true;
         }
         assert.ok(hasUpper);
+    });
+
+    it("randomString includes numbers by default", () => {
+        assert.match(randomString(1000), /[0-9]/);
     });
 
     it("randomHex returns only hex characters of the requested length", () => {
@@ -1249,6 +1330,10 @@ describe("cookiesFromResponse / cookiesToHeader / cookiesFromHeader", () => {
     it("cookiesFromHeader keeps '=' inside values", () => {
         assert.deepEqual({...cookiesFromHeader("token=a=b=c")}, {token: "a=b=c"});
     });
+
+    it("cookiesFromHeader trims the spaces around names and values", () => {
+        assert.deepEqual({...cookiesFromHeader("  a = 1 ;b= 2  ")}, {a: "1", b: "2"});
+    });
 });
 
 
@@ -1299,6 +1384,11 @@ describe("getResponseError", () => {
         assert.equal(getResponseError(new Error("   " + "x".repeat(20)), 10), "xxxxxxx...");
         assert.equal(getResponseError("boom"), "boom");
         assert.equal(getResponseError(null), "");
+    });
+
+    it("cuts to 200 characters by default", () => {
+        assert.equal(getResponseError(new Error("x".repeat(200))), "x".repeat(200));
+        assert.equal(getResponseError(new Error("x".repeat(201))), "x".repeat(197) + "...");
     });
 });
 
@@ -1462,6 +1552,23 @@ describe("normalizeProxy", () => {
         });
         it("4-part: both sides letter-y stays in host-first fallback", () => {
             assert.equal(normalizeProxy("admin:1234:host:8080"), "http://host:8080@admin:1234");
+        });
+        it("4-part: only a password within 1-65535 can be taken for a port", () => {
+            assert.equal(normalizeProxy("user:0:host:8080"), "http://user:0@host:8080");
+            assert.equal(normalizeProxy("user:1:host:8080"), "http://host:8080@user:1");
+            assert.equal(normalizeProxy("user:65535:host:8080"), "http://host:8080@user:65535");
+            assert.equal(normalizeProxy("user:65536:host:8080"), "http://user:65536@host:8080");
+        });
+        it("5-part: numeric credentials after a port range stay credentials", (t) => {
+            t.mock.method(Math, "random", () => 0);
+            assert.equal(normalizeProxy("1.2.3.4:8000:8010:1234:5678"), "http://1234:5678@1.2.3.4:8000");
+            assert.equal(normalizeProxy("1.2.3.4:8000:8010:1234:pass"), "http://1234:pass@1.2.3.4:8000");
+            assert.equal(normalizeProxy("1.2.3.4:8000:8010:user:5678"), "http://user:5678@1.2.3.4:8000");
+        });
+        it("5-part: a single-label host is found behind numeric credentials", (t) => {
+            t.mock.method(Math, "random", () => 0);
+            assert.equal(normalizeProxy("1234:pass:host:8000:8010"), "http://1234:pass@host:8000");
+            assert.equal(normalizeProxy("1234:5678:host:8000:8010"), "http://1234:5678@host:8000");
         });
     });
 

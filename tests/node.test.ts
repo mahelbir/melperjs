@@ -5,6 +5,7 @@ import fsp from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
+import {execFileSync} from "node:child_process";
 import bcrypt from "bcryptjs";
 
 import {
@@ -63,6 +64,10 @@ describe("secureRandomString", () => {
         const s = secureRandomString(32);
         assert.equal(s.length, 32);
         assert.match(s, /^[a-z0-9]+$/);
+    });
+
+    it("includes numbers by default", () => {
+        assert.match(secureRandomString(1000), /[0-9]/);
     });
 
     it("excludes numbers when numbers=false", () => {
@@ -259,6 +264,36 @@ describe("hostIp", () => {
         }));
         assert.equal(hostIp(), "127.0.0.1");
     });
+
+    it("skips every reserved range from its first to its last address and nothing beside it", (t) => {
+        t.after(() => mock.restoreAll());
+        const resolveHostIp = (address: string) => {
+            mock.method(os, "networkInterfaces", () => ({eth0: [{address, family: "IPv4", internal: false}]}));
+            return hostIp();
+        };
+        const reservedRanges = [
+            ["0.0.0.0", "0.255.255.255"],
+            ["10.0.0.0", "10.255.255.255"],
+            ["100.64.0.0", "100.127.255.255"],
+            ["127.0.0.0", "127.255.255.255"],
+            ["169.254.0.0", "169.254.255.255"],
+            ["172.16.0.0", "172.31.255.255"],
+            ["192.0.0.0", "192.0.0.255"],
+            ["192.168.0.0", "192.168.255.255"],
+            ["198.18.0.0", "198.19.255.255"],
+            ["240.0.0.0", "255.255.255.255"]
+        ];
+        for (const reservedAddress of reservedRanges.flat()) {
+            assert.equal(resolveHostIp(reservedAddress), "127.0.0.1", reservedAddress);
+        }
+        const publicNeighbours = [
+            "1.0.0.0", "9.255.255.255", "11.0.0.0", "100.63.255.255", "100.128.0.0", "126.255.255.255", "128.0.0.0", "169.253.255.255", "169.255.0.0",
+            "172.15.255.255", "172.32.0.0", "191.255.255.255", "192.0.1.0", "192.167.255.255", "192.169.0.0", "198.17.255.255", "198.20.0.0"
+        ];
+        for (const publicAddress of publicNeighbours) {
+            assert.equal(resolveHostIp(publicAddress), publicAddress);
+        }
+    });
 });
 
 
@@ -287,6 +322,30 @@ describe("gitVersion", () => {
     it("rejects an invalid timeZone", async () => {
         await assert.rejects(gitVersion({timeZone: "Mars/Base"}), RangeError);
     });
+
+    it("formats the commit time of HEAD, in UTC by default", async (t) => {
+        const repositoryDir = tmpPath("git");
+        await fsp.mkdir(repositoryDir, {recursive: true});
+        const runGit = (...gitArguments: string[]) => execFileSync("git", gitArguments, {
+            cwd: repositoryDir,
+            env: {
+                ...process.env,
+                GIT_AUTHOR_NAME: "test",
+                GIT_AUTHOR_EMAIL: "test@example.com",
+                GIT_COMMITTER_NAME: "test",
+                GIT_COMMITTER_EMAIL: "test@example.com",
+                GIT_COMMITTER_DATE: "2023-11-14T22:13:20Z"
+            },
+            stdio: "ignore"
+        });
+        runGit("init");
+        runGit("-c", "commit.gpgsign=false", "commit", "--allow-empty", "--no-verify", "-m", "test");
+        const originalDir = process.cwd();
+        process.chdir(repositoryDir);
+        t.after(() => process.chdir(originalDir));
+        assert.equal(await gitVersion(), "231114.2213");
+        assert.equal(await gitVersion({timeZone: "Europe/Istanbul"}), "231115.0113");
+    });
 });
 
 
@@ -306,6 +365,22 @@ describe("createNumberedDirs", () => {
         await assert.rejects(createNumberedDirs(dir, 0.5, 3), TypeError);
         await assert.rejects(createNumberedDirs(dir, 5, 2), RangeError);
         assert.equal(fs.existsSync(dir), false);
+    });
+
+    it("creates 0 to 9 by default, along with the missing parents", async () => {
+        const dir = path.join(tmpPath("numdir-nested"), "deep", "parent");
+        await createNumberedDirs(dir);
+        assert.deepEqual((await fsp.readdir(dir)).sort(), ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]);
+    });
+
+    it("accepts equal bounds and keeps existing directories with their files", async () => {
+        const dir = tmpPath("numdir-again");
+        await createNumberedDirs(dir, 3, 3);
+        assert.deepEqual(await fsp.readdir(dir), ["3"]);
+        await fsp.writeFile(path.join(dir, "3", "a.txt"), "keep me");
+        await createNumberedDirs(dir, 2, 3);
+        assert.deepEqual((await fsp.readdir(dir)).sort(), ["2", "3"]);
+        assert.equal(await fsp.readFile(path.join(dir, "3", "a.txt"), "utf8"), "keep me");
     });
 });
 
@@ -570,6 +645,14 @@ describe("clearDir", () => {
         const dir = tmpPath("clean-create");
         await clearDir(dir);
         assert.ok(fs.existsSync(dir));
+    });
+
+    it("creates missing parents too, and accepts a missing directory when keepDir=false", async () => {
+        const dir = path.join(tmpPath("clean-nested"), "deep", "down");
+        await clearDir(dir, {keepDir: false});
+        assert.equal(fs.existsSync(dir), false);
+        await clearDir(dir);
+        assert.deepEqual(await fsp.readdir(dir), []);
     });
 
     it("empties a symlinked directory in place and keeps the link and its mode", async (t) => {
