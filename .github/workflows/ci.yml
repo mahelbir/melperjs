@@ -18,6 +18,7 @@ jobs:
         with:
           runtime: node@24
           require-lockfile: true
+      - run: pnpm run typecheck
       - run: pnpm run build
       - run: pnpm test
 

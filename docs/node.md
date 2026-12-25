@@ -85,7 +85,7 @@ Computes a hex digest using any algorithm supported by Node's `crypto.createHash
 
 - **Parameters:**
     - `algorithm` (String): e.g., `"sha1"`, `"sha256"`, `"md5"`.
-    - `hashInput` (String|Buffer): Input to hash.
+    - `hashInput` (String|Buffer|Uint8Array): Input to hash.
     - `length` (Number): Leading hex characters to keep. `null` or omitted keeps the full digest.
 - **Returns:** Hex digest, cut to `length` characters when given.
 - **Throws:** `RangeError` when `length` is given but is not a positive integer.
@@ -109,7 +109,7 @@ Shortcut for `hash("sha256", hashInput, length)`.
 Encodes input to Base64.
 
 - **Parameters:**
-    - `rawInput` (String|Buffer): Input to encode; a string is read as UTF-8.
+    - `rawInput` (String|Buffer|Uint8Array): Input to encode; a string is read as UTF-8.
     - `options.urlSafe` (Boolean): Use the URL-safe alphabet (`-` and `_`) without `=` padding. Default `false`.
 - **Returns:** Base64 string.
 

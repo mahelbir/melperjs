@@ -17,7 +17,7 @@ const helper = require("melperjs");
 const nodeHelper = require("melperjs/node");
 ```
 
-The package ships dual ESM/CJS builds, so both forms work.
+The package ships dual ESM/CJS builds with TypeScript declarations, so both forms work.
 
 ## Sections
 

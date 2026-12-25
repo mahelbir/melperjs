@@ -23,26 +23,48 @@
   "engines": {
     "node": ">=18.0.0"
   },
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": ">=22.18.0",
+      "onFail": "error"
+    }
+  },
   "sideEffects": false,
   "exports": {
     ".": {
-      "import": "./dist/general.mjs",
-      "require": "./dist/general.cjs"
+      "import": {
+        "types": "./dist/general.d.mts",
+        "default": "./dist/general.mjs"
+      },
+      "require": {
+        "types": "./dist/general.d.cts",
+        "default": "./dist/general.cjs"
+      }
     },
     "./node": {
-      "import": "./dist/node.mjs",
-      "require": "./dist/node.cjs"
+      "import": {
+        "types": "./dist/node.d.mts",
+        "default": "./dist/node.mjs"
+      },
+      "require": {
+        "types": "./dist/node.d.cts",
+        "default": "./dist/node.cjs"
+      }
     }
   },
+  "main": "./dist/general.cjs",
+  "types": "./dist/general.d.cts",
   "files": [
     "dist/**/*",
     "docs/**/*",
     "MIGRATION.md"
   ],
   "scripts": {
+    "typecheck": "tsc",
     "build": "tsdown",
     "test": "node --test",
-    "prepublishOnly": "pnpm run build && pnpm test"
+    "prepublishOnly": "pnpm run typecheck && pnpm run build && pnpm test"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
@@ -51,7 +73,9 @@
     "xss": "^1.0.17"
   },
   "devDependencies": {
-    "tsdown": "^0.23.12"
+    "@types/node": "^18.19.130",
+    "tsdown": "^0.23.12",
+    "typescript": "^7.1.2"
   },
   "publishConfig": {
     "access": "public"
