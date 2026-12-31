@@ -11,6 +11,7 @@ import {
     sleep,
     promiseTimeout,
     promiseSilent,
+    SingleFlight,
     retry,
     isValidUrl,
     splitTrim,
@@ -271,6 +272,70 @@ describe("promiseTimeout / promiseSilent", () => {
         assert.equal(await promiseSilent(5), undefined);
         assert.equal(await promiseSilent(undefined), undefined);
         assert.ok(promiseSilent(null) instanceof Promise);
+    });
+});
+
+
+describe("SingleFlight", () => {
+    it("shares one pending promise and starts fresh after success", async () => {
+        const flights = new SingleFlight<string, number>();
+        let finish!: (value: number) => void;
+        const pending = new Promise<number>((resolve) => { finish = resolve; });
+        let starts = 0;
+        const first = flights.run("a", () => {
+            starts++;
+            return pending;
+        });
+        await waitForNextTurn();
+        const second = flights.run("a", () => {
+            starts++;
+            return 0;
+        });
+        assert.equal(second, first);
+        finish(42);
+        assert.equal(await second, 42);
+        assert.equal(starts, 1);
+        assert.equal(await flights.run("a", () => 43), 43);
+    });
+
+    it("keeps different keys and different instances independent", async () => {
+        const flights = new SingleFlight();
+        const other = new SingleFlight();
+        const results = await Promise.all([
+            flights.run("a", () => 1),
+            flights.run("b", () => 2),
+            other.run("a", () => 3),
+        ]);
+        assert.deepEqual(results, [1, 2, 3]);
+    });
+
+    it("shares a rejection and lets the next call retry", async () => {
+        const flights = new SingleFlight();
+        const error = new Error("failed");
+        const first = flights.run("a", () => Promise.reject(error));
+        const second = flights.run("a", () => 0);
+        assert.equal(second, first);
+        await assert.rejects(second, (reason) => reason === error);
+        assert.equal(await flights.run("a", () => 1), 1);
+    });
+
+    it("turns a synchronous throw into a rejection and releases the key", async () => {
+        const flights = new SingleFlight();
+        const error = new Error("failed");
+        const result = flights.run("a", () => { throw error; });
+        await assert.rejects(result, (reason) => reason === error);
+        assert.equal(await flights.run("a", () => 1), 1);
+    });
+
+    it("shares the pending promise even when startTask calls run again", async () => {
+        const flights = new SingleFlight<string, number>();
+        let nested: Promise<number> | undefined;
+        const first = flights.run("a", () => {
+            nested = flights.run("a", () => 0);
+            return 1;
+        });
+        assert.equal(await first, 1);
+        assert.equal(nested, first);
     });
 });
 

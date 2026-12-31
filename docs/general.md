@@ -62,6 +62,15 @@ Awaits a promise but swallows both the resolved value and any rejection. Handy f
   - `promise` (Promise|Any): The promise to consume silently; a non-promise value, `null` included, resolves at once.
 - **Returns:** `Promise<undefined>` that always resolves.
 
+### SingleFlight
+
+Create an instance with `new SingleFlight()` and reuse it for calls to `run(taskKey, startTask)`. Each instance tracks its own pending tasks.
+
+- **Parameters:**
+  - `taskKey` (Any): Identifies the task. Object keys match by reference.
+  - `startTask` (Function): Called without arguments when no work is pending for the key. It can return a value or a promise.
+- **Returns:** The same `Promise` for overlapping calls with the same key. It resolves with the task's result or rejects if the task throws or rejects. The next call after settlement starts fresh.
+
 ### forever(task, delayMs, {onError = null, onFinally = null} = {})
 
 Runs `task` in an endless loop and waits `delayMs` between iterations. Any callback can return a positive number to replace `delayMs`.
