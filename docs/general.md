@@ -64,7 +64,20 @@ Awaits a promise but swallows both the resolved value and any rejection. Handy f
 
 ### SingleFlight
 
-Create an instance with `new SingleFlight()` and reuse it for calls to `run(taskKey, startTask)`. Each instance tracks its own pending tasks.
+Create an instance with `new SingleFlight()` and reuse it across calls. Each instance tracks automatic and explicit keys separately.
+
+#### runAuto(startTask, ...taskArgs)
+
+Shares a pending task when the function and all arguments match.
+
+- **Parameters:**
+  - `startTask` (Function): The same function reference must be used across calls. It can return a value or a promise.
+  - `...taskArgs` (Any): Arguments passed to `startTask`. Their number and order must match. Each argument follows `Map` key equality, so objects match by reference.
+- **Returns:** Overlapping calls share the same `Promise`, including any rejection if the task throws or rejects. The next call after settlement starts fresh.
+
+#### runByKey(taskKey, startTask)
+
+Shares a pending task by key. Only the first call runs its function.
 
 - **Parameters:**
   - `taskKey` (Any): Identifies the task. Object keys match by reference.

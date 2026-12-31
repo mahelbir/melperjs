@@ -1,15 +1,47 @@
+class TaskNode extends Map<unknown, TaskNode> {
+    pending?: Promise<unknown>;
+}
+
 export class SingleFlight<TaskKey = unknown, Settled = unknown> {
-    readonly #pending = new Map<TaskKey, Promise<Settled>>();
+    readonly #tasksAuto = new TaskNode();
+    readonly #tasksByKey = new TaskNode();
 
-    run(taskKey: TaskKey, startTask: () => Settled | PromiseLike<Settled>): Promise<Settled> {
-        const current = this.#pending.get(taskKey);
-        if (current) return current;
+    runAuto<TaskArgs extends unknown[], TaskResult extends Settled>(
+        startTask: (...taskArgs: TaskArgs) => TaskResult | PromiseLike<TaskResult>,
+        ...taskArgs: TaskArgs
+    ): Promise<TaskResult> {
+        return this.#run(this.#tasksAuto, [startTask, ...taskArgs], () => startTask(...taskArgs));
+    }
 
-        // Register the promise before startTask can call run again.
-        const pending = Promise.resolve().then(() => startTask());
-        this.#pending.set(taskKey, pending);
-        const clear = () => this.#pending.delete(taskKey);
-        pending.then(clear, clear);
-        return pending;
+    runByKey(taskKey: TaskKey, startTask: () => Settled | PromiseLike<Settled>): Promise<Settled> {
+        return this.#run(this.#tasksByKey, [taskKey], startTask);
+    }
+
+    #run<TaskResult>(root: TaskNode, taskKeys: unknown[], startTask: () => TaskResult | PromiseLike<TaskResult>): Promise<TaskResult> {
+        let taskNode = root;
+        const taskPath: [TaskNode, unknown][] = [];
+        for (const taskKey of taskKeys) {
+            taskPath.push([taskNode, taskKey]);
+            let child = taskNode.get(taskKey);
+            if (!child) {
+                child = new TaskNode();
+                taskNode.set(taskKey, child);
+            }
+            taskNode = child;
+        }
+        if (taskNode.pending) return taskNode.pending as Promise<TaskResult>;
+
+        const taskPromise = Promise.resolve().then(() => startTask());
+        taskNode.pending = taskPromise;
+        const clearTask = () => {
+            taskNode.pending = undefined;
+            for (const [parent, taskKey] of taskPath.reverse()) {
+                if (taskNode.pending || taskNode.size) break;
+                parent.delete(taskKey);
+                taskNode = parent;
+            }
+        };
+        taskPromise.then(clearTask, clearTask);
+        return taskPromise;
     }
 }
