@@ -83,6 +83,15 @@ Shares a pending task when the function and all arguments match.
   - `...taskArgs` (Any): Arguments passed to `startTask`. Their number and order must match. Each argument follows `Map` key equality, so objects match by reference.
 - **Returns:** Overlapping calls share the same `Promise`, including any rejection if the task throws or rejects. The next call after settlement starts fresh.
 
+#### getAuto(startTask, ...taskArgs)
+
+Looks up a pending task without starting or registering work.
+
+- **Parameters:**
+  - `startTask` (Function): The function reference passed to `runAuto`. The lookup never calls it.
+  - `...taskArgs` (Any): Arguments in the same number and order as in `runAuto`. Each argument follows `Map` key equality.
+- **Returns:** The exact `Promise` returned by `runAuto`, or `undefined` immediately if no matching task is pending.
+
 #### runByKey(taskKey, startTask)
 
 Shares a pending task by key. Only the first call runs its function.
@@ -91,6 +100,14 @@ Shares a pending task by key. Only the first call runs its function.
   - `taskKey` (Any): Identifies the task. Object keys match by reference.
   - `startTask` (Function): Called without arguments when no work is pending for the key. It can return a value or a promise.
 - **Returns:** The same `Promise` for overlapping calls with the same key. It resolves with the task's result or rejects if the task throws or rejects. The next call after settlement starts fresh.
+
+#### getByKey(taskKey)
+
+Looks up a pending task by key without starting or registering work.
+
+- **Parameters:**
+  - `taskKey` (Any): The key passed to `runByKey`. Object keys match by reference.
+- **Returns:** The exact `Promise` returned by `runByKey`, or `undefined` immediately if no task is pending for the key.
 
 ### forever(task, delayMs, {onError = null, onFinally = null} = {})
 

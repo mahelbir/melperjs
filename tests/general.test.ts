@@ -379,12 +379,21 @@ describe("SingleFlight", () => {
         const user = {id: 42};
         const userLocal = flights.runAuto(readLocal, user);
         assert.equal(flights.runAuto(readLocal, user), userLocal);
+        assert.equal(flights.getAuto(readLocal, user), userLocal);
+        assert.equal(flights.getAuto(readLocal, {...user}), undefined);
+        assert.equal(flights.getAuto(readRemote, user), undefined);
         assert.notEqual(flights.runAuto(readLocal, {...user}), userLocal);
         assert.equal(await flights.runAuto(readRemote, user), "remote:42");
 
         const loadUsers = () => 42;
         const usersAuto = flights.runAuto(loadUsers);
+        assert.equal(flights.getByKey(loadUsers), undefined);
         const usersByKey = flights.runByKey(loadUsers, () => 43);
+        assert.equal(flights.getAuto(loadUsers), usersAuto);
+        assert.equal(flights.getByKey(loadUsers), usersByKey);
+        const otherFlights = new SingleFlight();
+        assert.equal(otherFlights.getAuto(loadUsers), undefined);
+        assert.equal(otherFlights.getByKey(loadUsers), undefined);
         assert.deepEqual(await Promise.all([usersAuto, usersByKey]), [42, 43]);
     });
 
@@ -394,9 +403,15 @@ describe("SingleFlight", () => {
         const userRead = new Promise<number>((resolve) => { finishRead = resolve; });
         const readUsers = (...userIds: (number | undefined)[]) => userIds.length === 1 ? userRead : userIds.length;
         const pendingRead = flights.runAuto(readUsers, 42);
+        assert.equal(flights.getAuto(readUsers), undefined);
+        assert.equal(flights.getAuto(readUsers, 42, undefined), undefined);
         const readEmpty = flights.runAuto(readUsers);
         const readPair = flights.runAuto(readUsers, 42, undefined);
+        assert.equal(flights.getAuto(readUsers, 42, undefined), readPair);
+        assert.equal(flights.getAuto(readUsers, undefined, 42), undefined);
         assert.deepEqual(await Promise.all([readEmpty, readPair]), [0, 2]);
+        assert.equal(flights.getAuto(readUsers), undefined);
+        assert.equal(flights.getAuto(readUsers, 42), pendingRead);
         assert.equal(flights.runAuto(readUsers, 42), pendingRead);
         finishRead(42);
         assert.equal(await pendingRead, 42);
@@ -409,6 +424,7 @@ describe("SingleFlight", () => {
         const taskPromises = taskInputs.map((taskInput) => flights.runAuto(echoTask, taskInput));
         for (const [taskIndex, taskInput] of taskInputs.entries()) {
             assert.equal(flights.runAuto(echoTask, taskInput), taskPromises[taskIndex]);
+            assert.equal(flights.getAuto(echoTask, taskInput), taskPromises[taskIndex]);
         }
         assert.deepEqual(await Promise.all(taskPromises), taskInputs);
         for (const [taskIndex, taskInput] of taskInputs.entries()) {
@@ -426,7 +442,43 @@ describe("SingleFlight", () => {
         const userRead = flights.runAuto(loadUser, 42);
         assert.equal(flights.runAuto(loadUser, 42), userRead);
         await assert.rejects(userRead, /unavailable/);
+        assert.equal(flights.getAuto(loadUser, 42), undefined);
         assert.equal(await flights.runAuto(loadUser, 42), 42);
+    });
+
+    it("looks up the exact automatic promise without starting a task", async () => {
+        const flights = new SingleFlight();
+        let taskStarts = 0;
+        const loadUser = async (userId: number): Promise<number> => {
+            taskStarts++;
+            assert.equal(flights.getAuto(loadUser, userId), userRead);
+            return userId;
+        };
+        assert.equal(flights.getAuto(loadUser, 42), undefined);
+        await waitForNextTurn();
+        assert.equal(taskStarts, 0);
+
+        const userRead = flights.runAuto(loadUser, 42);
+        const userPending: Promise<number> | undefined = flights.getAuto(loadUser, 42);
+        assert.equal(userPending, userRead);
+        assert.equal(await userRead, 42);
+        assert.equal(flights.getAuto(loadUser, 42), undefined);
+        assert.equal(taskStarts, 1);
+    });
+
+    it("releases the automatic key after a synchronous throw", async () => {
+        const flights = new SingleFlight();
+        let taskAttempts = 0;
+        const loadUser = () => {
+            if (++taskAttempts === 1) throw new Error("unavailable");
+            return 42;
+        };
+        const userRead = flights.runAuto(loadUser);
+        assert.equal(flights.getAuto(loadUser), userRead);
+        await assert.rejects(userRead, /unavailable/);
+        assert.equal(flights.getAuto(loadUser), undefined);
+        assert.equal(await flights.runAuto(loadUser), 42);
+        assert.equal(taskAttempts, 2);
     });
 
     it("shares one pending promise and starts fresh after success", async () => {
@@ -467,7 +519,9 @@ describe("SingleFlight", () => {
         const first = flights.runByKey("a", () => Promise.reject(error));
         const second = flights.runByKey("a", () => 0);
         assert.equal(second, first);
+        assert.equal(flights.getByKey("a"), first);
         await assert.rejects(second, (reason) => reason === error);
+        assert.equal(flights.getByKey("a"), undefined);
         assert.equal(await flights.runByKey("a", () => 1), 1);
     });
 
@@ -475,7 +529,9 @@ describe("SingleFlight", () => {
         const flights = new SingleFlight();
         const error = new Error("failed");
         const result = flights.runByKey("a", () => { throw error; });
+        assert.equal(flights.getByKey("a"), result);
         await assert.rejects(result, (reason) => reason === error);
+        assert.equal(flights.getByKey("a"), undefined);
         assert.equal(await flights.runByKey("a", () => 1), 1);
     });
 
@@ -488,6 +544,24 @@ describe("SingleFlight", () => {
         });
         assert.equal(await first, 1);
         assert.equal(nested, first);
+    });
+
+    it("looks up a pending task by key before and during execution", async () => {
+        const flights = new SingleFlight<object, number>();
+        const user = {id: 42};
+        let taskStarts = 0;
+        assert.equal(flights.getByKey(user), undefined);
+        const userRead = flights.runByKey(user, () => {
+            taskStarts++;
+            assert.equal(flights.getByKey(user), userRead);
+            return user.id;
+        });
+        const userPending: Promise<number> | undefined = flights.getByKey(user);
+        assert.equal(userPending, userRead);
+        assert.equal(flights.getByKey({...user}), undefined);
+        assert.equal(await userRead, 42);
+        assert.equal(flights.getByKey(user), undefined);
+        assert.equal(taskStarts, 1);
     });
 });
 
