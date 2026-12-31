@@ -6,6 +6,7 @@ export {unixTime} from "./general/unixTime.ts";
 export {sleep} from "./general/sleep.ts";
 export {promiseTimeout} from "./general/promiseTimeout.ts";
 export {promiseSilent} from "./general/promiseSilent.ts";
+export {settleAll} from "./general/settleAll.ts";
 export {SingleFlight} from "./general/SingleFlight.ts";
 export {forever} from "./general/forever.ts";
 export {retry} from "./general/retry.ts";

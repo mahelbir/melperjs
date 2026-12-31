@@ -62,6 +62,18 @@ Awaits a promise but swallows both the resolved value and any rejection. Handy f
   - `promise` (Promise|Any): The promise to consume silently; a non-promise value, `null` included, resolves at once.
 - **Returns:** `Promise<undefined>` that always resolves.
 
+### settleAll(tasks) / settleAll(inputs, run, {concurrency = Infinity} = {})
+
+Waits for every task to finish and collects all failures.
+
+- **Parameters:**
+  - `tasks` (Array): Promises or values to await.
+  - `inputs` (Array): Inputs to pass to `run`.
+  - `run` (Function): Called as `run(input, index)`. May return a value or a promise.
+  - `options.concurrency` (Number): Maximum simultaneous calls to `run`. Defaults to `Infinity`.
+- **Returns:** A promise for the results in input order, or `[]` for empty input.
+- **Throws:** `AggregateError` with all thrown errors and rejection reasons in input order in `.errors`, or `RangeError` if the limit is neither a positive safe integer nor `Infinity`.
+
 ### SingleFlight
 
 Create an instance with `new SingleFlight()` and reuse it across calls. Each instance tracks automatic and explicit keys separately.

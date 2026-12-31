@@ -11,6 +11,7 @@ import {
     sleep,
     promiseTimeout,
     promiseSilent,
+    settleAll,
     SingleFlight,
     retry,
     isValidUrl,
@@ -277,6 +278,75 @@ describe("promiseTimeout / promiseSilent", () => {
     });
 });
 
+
+describe("settleAll", () => {
+    it("keeps mixed promise results in input order and handles empty input", async () => {
+        const taskResults: [number, string] = await settleAll([waitForNextTurn().then(() => 42), Promise.resolve("ok")]);
+        assert.deepEqual(taskResults, [42, "ok"]);
+        assert.deepEqual(await settleAll([]), []);
+    });
+
+    it("waits for late tasks and reports all rejection reasons in input order", async () => {
+        const firstError = new Error("first");
+        const lateTask = waitForNextTurn().then(() => { throw firstError; });
+        await assert.rejects(settleAll([lateTask, Promise.resolve(2), Promise.reject("last")]), (error) => {
+            assert.ok(error instanceof AggregateError);
+            assert.deepEqual(error.errors, [firstError, "last"]);
+            return true;
+        });
+    });
+
+    it("continues after synchronous throws and waits for successful work before rejecting", async () => {
+        const completedIds: number[] = [];
+        const tasks = settleAll([1, 2, 3], (taskId) => {
+            if (taskId === 1) throw new Error("sync");
+            if (taskId === 2) return Promise.reject(new Error("async"));
+            return waitForNextTurn().then(() => completedIds.push(taskId));
+        });
+        await assert.rejects(tasks, (error) => {
+            assert.ok(error instanceof AggregateError);
+            assert.deepEqual(error.errors.map((failure) => failure.message), ["sync", "async"]);
+            assert.deepEqual(completedIds, [3]);
+            return true;
+        });
+    });
+
+    it("bounds active calls and returns mapped values in order", async () => {
+        let activeTasks = 0;
+        let peakTasks = 0;
+        const taskResults: number[] = await settleAll([10, 20, 30, 40], async (taskId, index) => {
+            peakTasks = Math.max(peakTasks, ++activeTasks);
+            await waitForNextTurn();
+            activeTasks--;
+            return taskId + index;
+        }, {concurrency: 2});
+        assert.equal(peakTasks, 2);
+        assert.deepEqual(taskResults, [10, 21, 32, 43]);
+    });
+
+    it("runs only the original inputs even when the callback edits the array", async () => {
+        const taskIds = [1, 2];
+        const completedIds = await settleAll(taskIds, (taskId) => {
+            if (taskId === 1) taskIds.splice(1, 1, 3, 4);
+            return taskId;
+        });
+        assert.deepEqual(completedIds, [1, 2]);
+    });
+
+    it("releases a slot after failure and rejects invalid limits before starting work", async () => {
+        const startedIds: number[] = [];
+        const runTask = (taskId: number) => {
+            startedIds.push(taskId);
+            if (taskId === 1) throw new Error("failed");
+            return taskId;
+        };
+        for (const concurrency of [0, -1, 1.5, NaN]) {
+            await assert.rejects(settleAll([2], runTask, {concurrency}), RangeError);
+        }
+        await assert.rejects(settleAll([1, 2], runTask, {concurrency: 1}), AggregateError);
+        assert.deepEqual(startedIds, [1, 2]);
+    });
+});
 
 describe("SingleFlight", () => {
     it("runs 100 overlapping calls once per function and argument list", async () => {
