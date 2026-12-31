@@ -4,8 +4,6 @@ Browser-safe utilities exported from `melperjs`. They use no Node.js APIs, so ev
 
 ## Constants
 
-`CONSTANTS` is a frozen object with the character sets and integer bounds that other functions in this module rely on.
-
 - `CONSTANTS.LOWER_CASE`: lowercase ASCII letters (`a-z`).
 - `CONSTANTS.UPPER_CASE`: uppercase ASCII letters (`A-Z`).
 - `CONSTANTS.HEXADECIMAL`: hex digits (`0-9a-f`).
@@ -16,8 +14,6 @@ Browser-safe utilities exported from `melperjs`. They use no Node.js APIs, so ev
 ## Errors
 
 ### Exception(message, {response = {}, name = null, cause} = {})
-
-Builds an `Error` with an extra `response` field and a custom `name`. It works with or without `new`, and the result passes `instanceof Exception`.
 
 - **Parameters:**
   - `message` (String): Human-readable error message.
