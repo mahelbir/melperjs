@@ -102,6 +102,15 @@ Shortcut for `hash("sha256", hashInput, length)`.
 
 - **Returns:** 64-char hex SHA-256 digest, or its first `length` characters.
 
+### isSameSecret(presented, expected)
+
+Compares the SHA-256 digests of two secrets with `crypto.timingSafeEqual`. Strings use UTF-8.
+
+- **Parameters:**
+    - `presented` (`unknown`): Input to check. Only a string, `Buffer` or `Uint8Array` can match.
+    - `expected` (String|Buffer|Uint8Array): Reference secret.
+- **Returns:** `true` if the digests match. Invalid input on either side returns `false`.
+
 ## Encoding
 
 ### encodeBase64(rawInput, {urlSafe = false} = {})

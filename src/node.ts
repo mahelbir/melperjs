@@ -10,6 +10,7 @@ export {secureRandomElement} from "./node/secureRandomElement.ts";
 export {hash} from "./node/hash.ts";
 export {md5} from "./node/md5.ts";
 export {sha256} from "./node/sha256.ts";
+export {isSameSecret} from "./node/isSameSecret.ts";
 
 export {encodeBase64} from "./node/encodeBase64.ts";
 export {decodeBase64} from "./node/decodeBase64.ts";

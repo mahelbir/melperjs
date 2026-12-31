@@ -24,6 +24,7 @@ import {
     hash,
     md5,
     sha256,
+    isSameSecret,
     encodeBase64,
     decodeBase64,
     bcryptHash,
@@ -418,6 +419,23 @@ describe("hash / md5 / sha256", () => {
     });
 });
 
+
+describe("isSameSecret", () => {
+    it("compares UTF-8 strings with the exact bytes of a view", () => {
+        const secretBytes = Uint8Array.of(0, 0xc3, 0xa7, 0).subarray(1, 3);
+        assert.equal(isSameSecret("ç", secretBytes), true);
+        assert.equal(isSameSecret(Buffer.from("ç"), "ç"), true);
+        assert.equal(isSameSecret("", new Uint8Array()), true);
+    });
+
+    it("returns false for mismatches and rejects coercion of invalid secrets", () => {
+        assert.equal(isSameSecret("abc", "abd"), false);
+        assert.equal(isSameSecret("short", "longer"), false);
+        assert.equal(isSameSecret(undefined, ""), false);
+        assert.equal(isSameSecret(["abc"], "abc"), false);
+        assert.equal(isSameSecret("abc", null as never), false);
+    });
+});
 
 describe("encodeBase64 / decodeBase64", () => {
     it("round-trips utf-8 strings", () => {

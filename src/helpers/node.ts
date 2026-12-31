@@ -31,8 +31,12 @@ export function generateSecureRandomFraction(): number {
     return Number(crypto.randomBytes(8).readBigUInt64BE() >> 11n) / 2 ** 53;
 }
 
+export function digestBytes(algorithm: string, hashInput: string | Uint8Array): Buffer {
+    return crypto.createHash(algorithm).update(hashInput).digest();
+}
+
 export function digest(algorithm: string, hashInput: string | Uint8Array): string {
-    return crypto.createHash(algorithm).update(hashInput).digest("hex");
+    return digestBytes(algorithm, hashInput).toString("hex");
 }
 
 export function buildBcryptInput(plainText: string, key: string, preHash: boolean): string {
