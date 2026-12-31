@@ -40,6 +40,8 @@ export {isPositiveNumber} from "./general/isPositiveNumber.ts";
 export {coerceObjectNumbers} from "./general/coerceObjectNumbers.ts";
 export {coerceObjectIntegers} from "./general/coerceObjectIntegers.ts";
 export {coerceObjectStrings} from "./general/coerceObjectStrings.ts";
+export {getChangedValues} from "./general/getChangedValues.ts";
+export type {ChangedValues} from "./general/getChangedValues.ts";
 export {findNodeByKey} from "./general/findNodeByKey.ts";
 export {waitForProperty} from "./general/waitForProperty.ts";
 export {shuffleObject} from "./general/shuffleObject.ts";

@@ -347,6 +347,16 @@ Converts every value in an object to a string with `castString`.
 - **Returns:** The same `object`; `null` and `undefined` become `""`, and other objects such as a `Date` are serialized as one value.
 - **Throws:** `TypeError` when `object` is not an object or array, or when a value to convert is read-only, as in a frozen object.
 
+### getChangedValues(original, updated)
+
+Collects added and changed fields from `updated`. Compares nested plain objects field by field.
+
+- **Parameters:**
+  - `original` (Object): Plain object with the previous values.
+  - `updated` (Object): Plain object with the new values. Both inputs must be acyclic. Only own enumerable string keys are compared.
+- **Returns:** A `ChangedValues` object with the new values, or `{}` if nothing changed. Changed arrays appear in full. Deleted fields are omitted.
+- **Throws:** `TypeError` if either input is not a plain object.
+
 ### findNodeByKey(node, key, expectedValue)
 
 Searches a nested object depth-first for the first node that owns `key`.

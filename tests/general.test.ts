@@ -22,6 +22,8 @@ import {
     coerceObjectNumbers,
     coerceObjectIntegers,
     coerceObjectStrings,
+    getChangedValues,
+    type ChangedValues,
     findNodeByKey,
     waitForProperty,
     shuffleObject,
@@ -701,6 +703,51 @@ describe("coerceObjectNumbers / coerceObjectIntegers / coerceObjectStrings", () 
     });
 });
 
+
+describe("getChangedValues", () => {
+    it("keeps additions and edits, omits deletions and returns changed arrays in full", () => {
+        const original = {user: {name: "Ali", age: 20}, roles: [1, 2], removed: true};
+        const updated = {user: {name: "Ali", age: 21}, roles: [1, 3], active: false};
+        const changes: ChangedValues<typeof updated> = getChangedValues(original, updated);
+        const changedAge: number | undefined = changes.user?.age;
+        const changedRoles: number[] | undefined = changes.roles;
+        assert.equal(changedAge, 21);
+        assert.deepEqual(changedRoles, [1, 3]);
+        assert.deepEqual(changes, {user: {age: 21}, roles: [1, 3], active: false});
+    });
+
+    it("omits equal arrays and nested objects with only removals", () => {
+        const original = {tags: ["a"], user: {age: 20, removed: true}};
+        assert.deepEqual(getChangedValues(original, {tags: ["a"], user: {age: 20}}), {});
+    });
+
+    it("keeps new undefined fields and treats prototype names as own fields", () => {
+        const updated = {added: undefined, ["__proto__"]: {active: true}};
+        const changes = getChangedValues({}, updated);
+        assert.deepEqual(changes, updated);
+        assert.equal(Object.getPrototypeOf(changes), Object.prototype);
+    });
+
+    it("treats a newly enumerable field as an addition without reading the hidden original", () => {
+        const original = Object.defineProperty({}, "title", {
+            get() {
+                throw new Error("hidden field");
+            }
+        });
+        assert.deepEqual(getChangedValues(original, {title: "Visible"}), {title: "Visible"});
+    });
+
+    it("rejects arrays at the root instead of returning an object with numeric keys", () => {
+        assert.throws(() => getChangedValues({}, [] as never), TypeError);
+        assert.throws(() => getChangedValues([] as never, {}), TypeError);
+    });
+
+    it("preserves dates as complete values when their timestamps change", () => {
+        const changes = getChangedValues({createdAt: new Date(0)}, {createdAt: new Date(1000)});
+        const changedDate: Date | undefined = changes.createdAt;
+        assert.equal(changedDate?.getTime(), 1000);
+    });
+});
 
 describe("findNodeByKey", () => {
     it("returns the nearest node containing the given key", () => {
