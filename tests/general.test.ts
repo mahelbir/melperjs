@@ -53,7 +53,8 @@ import {
     getResponseError,
     normalizeProxy,
     parseProxy,
-    proxyValue
+    proxyValue,
+    MemoryStore
 } from "../src/general.ts";
 import type {ParsedProxy} from "../src/general.ts";
 
@@ -2160,5 +2161,99 @@ describe("proxyValue", () => {
             /^http:\/\/user-[0-9a-f]{8}-tr:pass@1\.2\.3\.4:8080$/
         );
         assert.equal(proxyValue("1.2.3.4:8080", undefined, {throwOnUnfilled: true}), "http://1.2.3.4:8080");
+    });
+});
+
+
+describe("MemoryStore", () => {
+    it("chains writes, distinguishes stored undefined and deletes only existing keys", () => {
+        const cache = new MemoryStore<string, number | undefined>();
+        assert.equal(cache.set("a", 1).set("b", undefined), cache);
+        assert.equal(cache.size, 2);
+        assert.equal(cache.get("a"), 1);
+        assert.equal(cache.has("b"), true);
+        assert.equal(cache.delete("a"), true);
+        assert.equal(cache.delete("a"), false);
+        cache.clear();
+        assert.equal(cache.size, 0);
+        assert.equal(cache.has("b"), false);
+    });
+
+    it("updates recency on get and set, but leaves it alone on peek and has", () => {
+        const cache = new MemoryStore<string, number>({max: 2});
+        cache.set("a", 1).set("b", 2);
+        assert.equal(cache.get("a"), 1);
+        assert.equal(cache.peek("b"), 2);
+        assert.equal(cache.has("b"), true);
+        cache.set("c", 3);
+        assert.equal(cache.has("b"), false);
+        cache.set("a", 4).set("d", 5);
+        assert.equal(cache.has("c"), false);
+        assert.equal(cache.get("a"), 4);
+        assert.equal(cache.size, 2);
+    });
+
+    it("rejects invalid capacities", () => {
+        for (const max of [0, -1, 1.5, NaN, Infinity]) {
+            assert.throws(() => new MemoryStore({max}), RangeError);
+        }
+    });
+
+    it("expires at the exact deadline even after a read", (context) => {
+        let nowMs = 100;
+        context.mock.method(Date, "now", () => nowMs);
+        const cache = new MemoryStore({ttlMs: 10});
+        cache.set("a", 1).set("b", 2).set("c", 3).set("d", 4);
+        nowMs = 109;
+        assert.equal(cache.get("a"), 1);
+        nowMs = 110;
+        assert.equal(cache.get("a"), undefined);
+        assert.equal(cache.peek("b"), undefined);
+        assert.equal(cache.has("c"), false);
+        assert.equal(cache.delete("d"), false);
+        assert.equal(cache.size, 0);
+    });
+
+    it("removes expired entries before evicting a live key and counts only live entries", (context) => {
+        let nowMs = 100;
+        context.mock.method(Date, "now", () => nowMs);
+        const cache = new MemoryStore({max: 2, ttlMs: 10});
+        cache.set("a", 1, {ttlMs: 0}).set("b", 2, {ttlMs: 5});
+        nowMs = 105;
+        cache.set("c", 3);
+        assert.equal(cache.has("b"), false);
+        assert.equal(cache.get("a"), 1);
+        nowMs = 115;
+        assert.equal(cache.size, 1);
+        assert.equal(cache.get("a"), 1);
+    });
+
+    it("samples a dynamic TTL once per write unless the caller supplies one", (context) => {
+        let nowMs = 0;
+        context.mock.method(Date, "now", () => nowMs);
+        let ttlMs = 10;
+        const readTtl = context.mock.fn(() => ttlMs);
+        const cache = new MemoryStore({ttlMs: readTtl});
+        cache.set("a", 1);
+        ttlMs = 20;
+        cache.set("b", 2).set("c", 3, {ttlMs: 5});
+        nowMs = 5;
+        assert.equal(cache.has("c"), false);
+        assert.equal(cache.get("a"), 1);
+        nowMs = 10;
+        assert.equal(cache.has("a"), false);
+        assert.equal(cache.has("b"), true);
+        assert.equal(readTtl.mock.callCount(), 2);
+    });
+
+    it("checks all TTL sources before replacing a live entry", () => {
+        for (const ttlMs of [-1, 1.5, NaN, Infinity]) {
+            assert.throws(() => new MemoryStore({ttlMs}), RangeError);
+            const cache = new MemoryStore({ttlMs: () => ttlMs});
+            cache.set("a", 1, {ttlMs: 0});
+            assert.throws(() => cache.set("a", 2), RangeError);
+            assert.throws(() => cache.set("a", 2, {ttlMs}), RangeError);
+            assert.equal(cache.get("a"), 1);
+        }
     });
 });

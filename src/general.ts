@@ -60,3 +60,5 @@ export {normalizeProxy} from "./general/normalizeProxy.ts";
 export {parseProxy} from "./general/parseProxy.ts";
 export type {ParsedProxy} from "./general/parseProxy.ts";
 export {proxyValue} from "./general/proxyValue.ts";
+
+export {MemoryStore} from "./general/MemoryStore.ts";

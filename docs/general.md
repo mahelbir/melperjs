@@ -504,3 +504,62 @@ Picks a random proxy from a newline-separated list, normalizes it, and applies p
   - `options.throwOnUnfilled` (Boolean): Throw when a `{...}` placeholder is left in the final URL instead of keeping it as is. Default `false`.
 - **Returns:** Final proxy URL string, or `null` if the list is empty and `throwOnEmpty` is `false`.
 - **Throws:** `Error` when the list is empty and `throwOnEmpty` is `true`, or when a placeholder is left unfilled and `throwOnUnfilled` is `true`; the message names the placeholder.
+
+## Cache
+
+### new MemoryStore({max = 1000, ttlMs = 0} = {})
+
+Stores key-value pairs in memory. When the store fills up, it removes expired entries first, then the least recently used entry.
+
+- **Parameters:**
+  - `options.max` (Number): Maximum live entries. Defaults to `1000`.
+  - `options.ttlMs` (Number|Function): Lifetime in milliseconds or a function that supplies it on each write. The default `0` keeps entries until removal.
+- **Returns:** A `MemoryStore` whose `size` counts live entries.
+- **Throws:** `RangeError` if `max` is not a positive safe integer or a fixed `ttlMs` is not a non-negative safe integer.
+
+#### set(cacheKey, cacheValue, {ttlMs} = {})
+
+Writes or replaces an entry and marks it as most recently used.
+
+- **Parameters:**
+  - `cacheKey` (Any): Entry key. Objects match by reference.
+  - `cacheValue` (Any): Value to store, including `undefined`.
+  - `options.ttlMs` (Number): Overrides the lifetime for this write. Zero disables expiration.
+- **Returns:** The store.
+- **Throws:** `RangeError` if the lifetime is not a non-negative safe integer.
+
+#### get(cacheKey)
+
+Reads an entry and marks it as most recently used without extending its lifetime.
+
+- **Parameters:**
+  - `cacheKey` (Any): Entry key.
+- **Returns:** The stored value, or `undefined` for a missing or expired entry.
+
+#### peek(cacheKey)
+
+Reads an entry without changing its lifetime or position.
+
+- **Parameters:**
+  - `cacheKey` (Any): Entry key.
+- **Returns:** The stored value, or `undefined` for a missing or expired entry.
+
+#### has(cacheKey)
+
+Checks for an entry without changing its lifetime or position.
+
+- **Parameters:**
+  - `cacheKey` (Any): Entry key.
+- **Returns:** `true` if the entry exists and has not expired.
+
+#### delete(cacheKey)
+
+Removes one entry.
+
+- **Parameters:**
+  - `cacheKey` (Any): Entry key.
+- **Returns:** `true` if the store removed a live entry.
+
+#### clear()
+
+Removes all entries.
